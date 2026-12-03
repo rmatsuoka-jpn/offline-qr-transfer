@@ -16,3 +16,5 @@ qrcode-generator 1.4.4 のnpm tarballにはLICENSEがない（CI run 47130740864
 ロックファイルには直接4パッケージのみ、追加推移依存なし。npm auditは初回0件（47129302334、47130740864）。
 
 最終技術試作のビルド済みHTMLを取得して検査した結果、自作MIT、qrcode-generatorのMIT（著作権表示を含む）、jsQRのApache-2.0本文が利用者向けライセンス欄に含まれることを確認した（run 47133404559以前の同一ビルド内容）。日本語グリフ確認のためCIのOS側にNoto Sans CJK JPを導入するが、HTMLに同梱しない。CI用のパッケージは利用者の実行時依存ではない。正式配布前にはSET 3で再監査する。
+
+第三者レビューではqrcode-generator 1.4.4のnpm版JS・保管MIT原文が上流コミットと完全一致したとの報告を受けた（レビュー対象533b753、レビュー者による独立確認）。jsQRの上流は https://github.com/cozmo/jsQR 。npm配布のApache-2.0原文をそのまま保持し、著作権表示・NOTICEの有無は正式配布前に再確認する。QRコードは株式会社デンソーウェーブの登録商標（qrcode-generatorの原著作権コメントに記載）。

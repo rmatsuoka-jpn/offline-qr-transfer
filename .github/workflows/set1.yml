@@ -1,7 +1,7 @@
 name: SET 1 verification
 on:
   push:
-    branches: ['set1/**', main]
+    branches: ['set*/**', main]
   workflow_dispatch:
 permissions:
   contents: read
