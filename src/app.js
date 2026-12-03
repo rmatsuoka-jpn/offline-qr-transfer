@@ -13,7 +13,7 @@ function error(id,msg){put(id,msg);$(id).classList.add('warning')}
 function normal(id,msg){put(id,msg);$(id).classList.remove('warning')}
 function stopTx(){running=false;clearTimeout(timer);timer=0;put('pause',tx?'送信再開':'送信開始');if(tx)state('sendState','一時停止');clearQR()}
 function clearQR(){currentPair=null;for(const id of ['leftQR','rightQR']){const c=$(id);const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height)}}
-function resetTx(){txEpoch++;preparing=false;stopTx();tx=null;schedule=null;partial=false;document.querySelector('input[value=auto]').checked=true;syncMode();$('sendMap').replaceChildren();$('txProgress').value=0;put('txLabel','—');put('sourceInfo','未選択（最大100 MB）');put('sendState','待機中');put('pause','送信開始');$('pause').disabled=true;updateSelection()}
+function resetTx(){txEpoch++;preparing=false;stopTx();tx=null;schedule=null;partial=false;document.querySelector('input[value=auto]').checked=true;syncMode();$('sendMap').replaceChildren();$('txProgress').value=0;put('txLabel','—');put('sourceInfo','未選択（最大100 MB）');$('sourceInfo').title=$('sourceInfo').textContent;put('sendState','待機中');put('pause','送信開始');$('pause').disabled=true;updateSelection()}
 function syncMode(){if(schedule)schedule.setMode(mode());put('modeHint',mode()==='auto'?'周回ごとに左右を交換します。':'固定時は片側だけでは不足が残る場合があります。')}
 $('mode').onchange=syncMode;
 function boxes(){return [...$('sendMap').querySelectorAll('input')]}
@@ -33,7 +33,7 @@ $('inputApply').onclick=async()=>{
  resetTx();const epoch=++txEpoch;preparing=true;$('inputDialog').close();state('sendState','準備中');
  const data=kind===0?new Uint8Array(await file.arrayBuffer()):encoder.encode(text);
  const candidate=await OQT.sender(data,kind,kind===0?file.name:'');
- if(epoch!==txEpoch)return;tx=candidate;schedule=new OQT.Schedule(tx.total);preparing=false;makeMap();put('sourceInfo',(kind===0?tx.name:'UTF-8テキスト')+' · '+bytes(data.length));state('sendState','準備完了');$('pause').disabled=false;put('pause','送信開始')
+ if(epoch!==txEpoch)return;tx=candidate;schedule=new OQT.Schedule(tx.total);preparing=false;makeMap();put('sourceInfo',(kind===0?tx.name:'UTF-8テキスト')+' · '+bytes(data.length));$('sourceInfo').title=$('sourceInfo').textContent;state('sendState','準備完了');$('pause').disabled=false;put('pause','送信開始')
  }catch(e){preparing=false;if($('inputDialog').open){$('inputError').hidden=false;put('inputError',e.message)}else error('sendState','準備できません。容量・ブラウザの設定を確認してください。')}
 };
 $('reset').onclick=()=>{if((tx||preparing)&&!confirm('送信データを破棄しますか？'))return;resetTx()};
@@ -44,7 +44,7 @@ function paint(canvas,qr){
  canvas.width=canvas.height=size;const c=canvas.getContext('2d');c.fillStyle='white';c.fillRect(0,0,size,size);c.fillStyle='black';
  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))c.fillRect((x+4)*scale,(y+4)*scale,scale,scale);
  // Integer device pixels, with CSS dimensions capped by available layout.
- canvas.style.height=(size/dpr)+'px';canvas.style.maxWidth='100%';canvas.style.width=(size/dpr)+'px';
+ canvas.style.height=(size/dpr)+'px';canvas.style.width=(size/dpr)+'px';
 }
 function drawCurrent(){if(!currentPair)return;for(const id of ['leftQR','rightQR']){$(id).style.width='';$(id).style.height=''}paint($('leftQR'),currentPair[0]);paint($('rightQR'),currentPair[1])}
 function step(){
