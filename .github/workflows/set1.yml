@@ -23,10 +23,6 @@ jobs:
         run: |
           node --version
           npm --version
-          if [ ! -f package-lock.json ]; then
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-            node -e 'console.log("SET1_LOCK_JSON="+JSON.stringify(require("./package-lock.json")))'
-          fi
           npm ci --ignore-scripts --no-audit --no-fund
           npm ls --all
       - name: Dependency audit
