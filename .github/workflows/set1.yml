@@ -27,6 +27,12 @@ jobs:
           npm ls --all
       - name: Dependency audit
         run: npm audit --audit-level=high
+      - name: Japanese font for visual tests only
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fc-match 'Noto Sans CJK JP'
+          fc-list :lang=ja | grep -m1 'Noto Sans CJK'
       - name: Build and test
         run: |
           npm run typecheck

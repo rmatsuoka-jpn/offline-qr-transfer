@@ -9,6 +9,7 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),fs=require('
   assert.ok(process.env.BROWSER_BIN,'Set BROWSER_BIN');
   const browser=await chromium.launch({executablePath:process.env.BROWSER_BIN,headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-video-capture='+fake]});
   fs.mkdirSync('artifacts',{recursive:true});
+  console.log('BROWSER_VERSION',browser.version());
   try{
     const page=await browser.newPage({offline:true,viewport:{width:1366,height:768}});
     const requests=[],errors=[];page.on('request',r=>{if(/^https?:/i.test(r.url()))requests.push(r.url())});page.on('pageerror',e=>errors.push(e.message));
@@ -29,7 +30,7 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),fs=require('
     assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
     await page.close();
     const ui=await browser.newPage({offline:true,viewport:{width:1366,height:768}});const uiErrors=[],uiRequests=[];ui.on('pageerror',e=>uiErrors.push(e.message));ui.on('request',r=>{if(/^https?:/i.test(r.url()))uiRequests.push(r.url())});
-    await ui.goto(pathToFileURL(path.resolve('docs/design-system.html')).href);
+    await ui.goto(pathToFileURL(path.resolve('docs/design-system.html')).href);await ui.evaluate(()=>document.fonts.ready);
     const radio=v=>ui.locator('input[name=layout][value='+v+']');
     assert.equal(await radio('auto').isChecked(),true);
     await radio('auto').focus();await ui.keyboard.press('ArrowRight');assert.equal(await radio('normal').isChecked(),true);await ui.keyboard.press('ArrowLeft');assert.equal(await radio('auto').isChecked(),true);
@@ -39,6 +40,7 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),fs=require('
     await ui.locator('#pause').click();await ui.locator('#full').click();await ui.locator('#overlay').waitFor({state:'visible'});await radio('reverse').check();await ui.screenshot({path:'artifacts/fullscreen.png'});await ui.locator('#exit').click();await ui.locator('#overlay').waitFor({state:'hidden'});assert.equal(await radio('reverse').isChecked(),true);assert.equal(await ui.locator('#pause').innerText(),'一時停止');assert.equal(await ui.evaluate(()=>document.activeElement.id),'full');
     // Force Fullscreen API failure to exercise the in-page fallback and keyboard exit.
     await ui.evaluate(()=>{document.querySelector('#overlay').requestFullscreen=()=>Promise.reject(new Error('test fallback'))});await ui.locator('#pair').click();await ui.locator('#overlay').waitFor({state:'visible'});await ui.keyboard.press('Escape');await ui.locator('#overlay').waitFor({state:'hidden'});assert.equal(await ui.evaluate(()=>document.activeElement.id),'pair');
+    await radio('auto').check();await ui.locator('#pause').click();
     for(const [width,height] of [[1366,768],[1920,1080],[1280,640],[911,512]]){
       await ui.setViewportSize({width,height});await ui.locator('#sendTab').click();const a=await ui.evaluate(()=>({width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight,viewport:innerHeight,mainBottom:document.querySelector('#send').getBoundingClientRect().bottom,panels:[...document.querySelectorAll('#send .panel')].map(e=>({name:e.getAttribute('aria-label'),bottom:e.getBoundingClientRect().bottom}))}));console.log('UI_LAYOUT_SEND',width,height,JSON.stringify(a));assert.ok(a.width<=width,'horizontal overflow send '+width);if(height>=640)assert.ok(a.height<=height,'vertical overflow send '+width+' '+JSON.stringify(a));await ui.screenshot({path:'artifacts/send-'+width+'.png',fullPage:true});
       await ui.locator('#receiveTab').click();const z=await ui.evaluate(()=>({width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight,viewport:innerHeight,mainBottom:document.querySelector('#receive').getBoundingClientRect().bottom}));assert.ok(z.width<=width,'horizontal overflow receive '+width);if(height>=640)assert.ok(z.height<=height,'vertical overflow receive '+width+' '+JSON.stringify(z));console.log('UI_LAYOUT_RECEIVE',width,height,JSON.stringify(z));await ui.screenshot({path:'artifacts/receive-'+width+'.png',fullPage:true});

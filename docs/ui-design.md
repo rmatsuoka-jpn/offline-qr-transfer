@@ -27,3 +27,5 @@ docs/design-system.html を保存しブラウザで直接開く。送受信、3�
 ## DADS照合・ローカル調整（2026-12-03）
 公式β v2.18.3の[ボタン](https://design.digital.go.jp/dads/components/button/accessibility/)、[ラジオ](https://design.digital.go.jp/dads/components/radio/usage/)、[チェックボックス](https://design.digital.go.jp/dads/components/checkbox/usage/)、[タイポグラフィ](https://design.digital.go.jp/dads/foundations/typography/)、[ローカルスタイルガイド](https://design.digital.go.jp/dads/guidance/local-design-system/)を確認。44px以上の操作対象、単一/複数選択のネイティブ部品、16px以上・行高1.5、黒外側/黄内側のフォーカスを設計に反映。ダイアログの実行ボタンは右側。公式Noto Sans JPは同梱せずWindows標準書体で代用、3択のセグメント外枠・QR専用レイアウト・ローカルカラーは独自調整。正式なDADS準拠認証ではない。
 通常画面では再送マップを常時表示したまま、入力ラベルと選択欄を横並び、選択操作を集約し、QR表示寸法を画面高さにも連動。部品配色見本は利用ガイド内に移動。診断展開・狭幅・拡大時の縦スクロールは許容し、横スクロールを回避する。モックは送信/受信の切替時にダミー状態を保持。本体でデータ破棄が必要な場合のみ確認する。
+
+Linux CIに限り日本語グリフ確認用の Noto Sans CJK JP をOS側に導入する。HTMLへのフォント埋込・遠隔取得は行わない。Windowsでは既存の標準フォントを使用し、実機で再確認する。
