@@ -26,3 +26,5 @@ docs/design-system.html はそのままブラウザで開けるダミー画面�
 - [MIT LICENSE](LICENSE)
 
 - [SET 1検証・レビュー記録](docs/set1-verification.md) — 実測結果、スクリーンショット、未検証事項。
+
+- [容量・速度見積もり](docs/capacity-budget.md) / [第三者レビュー対応方針](docs/set1-review-response.md)
