@@ -16,3 +16,13 @@ if(/<\/script/i.test(scripts))throw new Error('Unexpected inline script delimite
 const html=read('src/probe.html').replace('__LICENSES__',()=>escape(notices.join('\n\n'))).replace('__SCRIPTS__',()=>scripts);
 fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/qr-probe.html',html);
 console.log(JSON.stringify({bundledBytes:Object.fromEntries(parts.map(p=>[p,fs.statSync(p).size])),htmlBytes:Buffer.byteLength(html)}));
+
+const crypto=require('node:crypto');
+const productParts=['node_modules/qrcode-generator/qrcode.js','node_modules/jsqr/dist/jsQR.js','src/roi.js','src/protocol.js','src/app.js'];
+const productScripts=productParts.map(read).join('\n;\n').replace(/\r\n?/g,'\n');
+if(/<\/script/i.test(productScripts))throw new Error('Unexpected inline script delimiter in product');
+const hash='sha256-'+crypto.createHash('sha256').update(productScripts).digest('base64');
+const product=read('src/app.html').replace('__SCRIPT_HASH__',()=>hash).replace('__LICENSES__',()=>escape(notices.join('\n\n'))).replace('__SCRIPTS__',()=>productScripts);
+if(/__(?:SCRIPT_HASH|LICENSES|SCRIPTS)__/.test(product))throw Error('Unresolved build placeholder');
+fs.writeFileSync('dist/offline-qr-transfer.html',product);
+console.log(JSON.stringify({productBytes:Buffer.byteLength(product),scriptHash:hash}));

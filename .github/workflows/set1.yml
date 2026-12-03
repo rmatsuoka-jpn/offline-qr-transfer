@@ -1,4 +1,4 @@
-name: SET 1 verification
+name: Offline QR Transfer verification
 on:
   push:
     branches: ['set*/**', main]
@@ -43,7 +43,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: set1-review
+          name: transfer-review
           path: |
             dist/
             artifacts/
