@@ -1,0 +1,30 @@
+name: Temporary ChatGPT SHA-256 checkout check
+on:
+  push:
+    branches: [chore/chatgpt-environment-check-20261203]
+permissions:
+  contents: read
+jobs:
+  sha256-checkout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out public repository with matching object format
+        shell: bash
+        run: |
+          set -euo pipefail
+          git --version
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          GIT_TERMINAL_PROMPT=0 git fetch --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -f README.md
+          test -f .github/workflows/environment-check.yml
+          git rev-parse --show-object-format
+      - name: Verify npm package installation and QR generation
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund --ignore-scripts --no-save qrcode@1.5.4
+          node -e "require('qrcode').toDataURL('environment smoke test').then(s=>{if(!s.startsWith('data:image/png;base64,'))process.exit(1);console.log('QR generation passed')}).catch(e=>{console.error(e);process.exit(1)})"
