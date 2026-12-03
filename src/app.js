@@ -14,7 +14,7 @@ function state(id,msg){put(id,msg)}
 function error(id,msg){put(id,msg);$(id).classList.add('warning')}
 function normal(id,msg){put(id,msg);$(id).classList.remove('warning')}
 function stopTx(){running=false;clearTimeout(timer);timer=0;put('pause',tx?'送信再開':'送信開始');if(tx)state('sendState','一時停止');clearQR()}
-function clearQR(){if(currentPair)lastUpdate=performance.now();currentPair=null;for(const id of ['leftQR','rightQR']){const c=$(id);const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height)}}
+function clearQR(){if(currentPair)lastUpdate=performance.now();currentPair=null;for(const id of ['leftQR','rightQR']){const c=$(id);c.style.width='';c.style.height='';c.width=c.height=1;const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height)}}
 function resetTx(){txEpoch++;preparing=false;stopTx();tx=null;schedule=null;partial=false;document.querySelector('input[value=auto]').checked=true;syncMode();$('sendMap').replaceChildren();$('txProgress').value=0;put('txLabel','—');put('sourceInfo','未選択（最大100 MB）');$('sourceInfo').title=$('sourceInfo').textContent;put('sendState','待機中');put('pause','送信開始');$('pause').disabled=true;updateSelection()}
 function syncMode(){if(schedule)schedule.setMode(mode());put('modeHint',mode()==='auto'?'周回ごとに左右を交換します。':'固定時は片側だけでは不足が残る場合があります。')}
 $('mode').onchange=syncMode;
