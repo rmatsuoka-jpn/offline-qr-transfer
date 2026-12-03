@@ -6,7 +6,7 @@ const mode=()=>document.querySelector('input[name=layout]:checked').value;
 const encoder=new TextEncoder();
 let tx=null,schedule=null,running=false,timer=0,currentPair=null,partial=false,preparing=false,txEpoch=0;
 let rx=new OQT.Receiver(),stream=null,camEpoch=0,scanTimer=0,starting=false,activeSince=0,lastProgress=0,activeMs=0;
-let stats=freshStats(),lastVideoTime=-1;
+let stats=freshStats(),lastVideoTime=-1,videoFrameBase=0,videoFrames=0;
 function freshStats(){return {left:0,right:0,unknown:0,lastLeft:0,lastRight:0,a:0,b:0,invalid:0,frames:0,ms:0,window:[]}}
 function state(id,msg){put(id,msg)}
 function error(id,msg){put(id,msg);$(id).classList.add('warning')}
@@ -38,7 +38,7 @@ $('inputApply').onclick=async()=>{
 };
 $('reset').onclick=()=>{if((tx||preparing)&&!confirm('送信データを破棄しますか？'))return;resetTx()};
 qrcode.stringToBytes=s=>Array.from(s,c=>c.charCodeAt(0)&255);
-function matrix(frame){const qr=qrcode(0,'M');qr.addData(Array.from(frame,b=>String.fromCharCode(b)).join(''),'Byte');qr.make();return qr}
+function matrix(frame){const qr=qrcode(26,'M');qr.addData(Array.from(frame,b=>String.fromCharCode(b)).join(''),'Byte');qr.make();return qr}
 function paint(canvas,qr){
  const n=qr.getModuleCount(),w=canvas.getBoundingClientRect().width,dpr=devicePixelRatio||1,scale=Math.max(1,Math.floor(w*dpr/(n+8))),size=(n+8)*scale;
  canvas.width=canvas.height=size;const c=canvas.getContext('2d');c.fillStyle='white';c.fillRect(0,0,size,size);c.fillStyle='black';
@@ -72,12 +72,12 @@ function updateRx(){
  const missing=[];rx.remaining.forEach((n,i)=>{const c=map.children[i],no=String(i+1).padStart(2,'0'),label=no+' '+(n?'不足':'完了');c.className='cell '+(n?'missing':'complete');if(c.textContent!==label)c.textContent=label;if(n)missing.push(no)});
  put('missing',missing.length?'不足区画：'+missing.join('、'):'不足区画なし');
 }
-function resetRx(){stopCamera();rx=new OQT.Receiver();stats=freshStats();activeMs=0;lastProgress=0;updateRx();updateDiag();state('receiveState','待機中');normal('rxNotice','カメラを開始してください。')}
+function resetRx(){stopCamera();rx=new OQT.Receiver();stats=freshStats();activeMs=0;videoFrames=0;lastProgress=0;updateRx();updateDiag();state('receiveState','待機中');normal('rxNotice','カメラを開始してください。')}
 $('rxReset').onclick=()=>{if(rx.meta&&!confirm('受信済みデータを破棄しますか？'))return;resetRx()};
 async function listCameras(){try{const list=await navigator.mediaDevices.enumerateDevices(),old=$('camera').value;const sel=$('camera');sel.replaceChildren(new Option('既定のカメラ',''));list.filter(d=>d.kind==='videoinput'&&d.deviceId).forEach((d,i)=>sel.add(new Option(d.label||'カメラ '+(i+1),d.deviceId)));if([...sel.options].some(o=>o.value===old))sel.value=old}catch{}}
 function stopCamera(msg='停止'){
  camEpoch++;clearTimeout(scanTimer);scanTimer=0;starting=false;
- if(activeSince){activeMs+=performance.now()-activeSince;activeSince=0}
+ if(activeSince){videoFrames+=Math.max(0,($('video').getVideoPlaybackQuality?.().totalVideoFrames??videoFrameBase)-videoFrameBase);activeMs+=performance.now()-activeSince;activeSince=0}
  if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('video').srcObject=null;$('cameraStart').disabled=false;$('cameraStop').disabled=true;$('camera').disabled=false;state('cameraState',msg);normal('bias','カメラ停止中');
 }
 async function startCamera(){
@@ -87,7 +87,7 @@ async function startCamera(){
  const candidate=await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:1280,max:1920},height:{ideal:720,max:1080},...(chosen?{deviceId:{exact:chosen}}:{})}});
  if(epoch!==camEpoch){candidate.getTracks().forEach(t=>t.stop());return}stream=candidate;
  for(const t of stream.getTracks())t.addEventListener('ended',()=>{if(epoch===camEpoch){stopCamera('切断');error('rxNotice','カメラが切断されました。受信データは保持しています。再接続して開始してください。')}});
- $('video').srcObject=stream;await $('video').play();if(epoch!==camEpoch)return;starting=false;activeSince=performance.now();lastProgress=activeSince;stats.window=[];lastVideoTime=-1;state('cameraState','起動中');state('receiveState','受信中');normal('rxNotice','メタデータまたはデータを受信しています。');void listCameras();scan(epoch)
+ $('video').srcObject=stream;await $('video').play();if(epoch!==camEpoch)return;starting=false;activeSince=performance.now();lastProgress=activeSince;stats.window=[];lastVideoTime=-1;videoFrameBase=$('video').getVideoPlaybackQuality?.().totalVideoFrames??0;state('cameraState','起動中');state('receiveState','受信中');normal('rxNotice','メタデータまたはデータを受信しています。');void listCameras();scan(epoch)
  }catch{if(epoch!==camEpoch)return;stopCamera('起動失敗');error('rxNotice','カメラを起動できません。接続・権限・管理ポリシーを確認してください。')}
 }
 $('cameraStart').onclick=startCamera;$('cameraStop').onclick=()=>{stopCamera();state('receiveState','停止（データ保持）')};
@@ -113,7 +113,7 @@ function scan(epoch){
 async function finish(session){stopCamera('完了');state('receiveState','照合中');normal('rxNotice','SHA-256を照合しています。');const ok=await session.verify();if(rx!==session)return;updateRx();state('receiveState',ok?'照合成功':'照合失敗');if(ok)normal('rxNotice','SHA-256照合成功。明示操作で保存・コピーできます。');else error('rxNotice','完全性照合失敗。保存できません。リセットして再受信してください。')}
 function updateDiag(){
  const now=performance.now(),sec=(activeMs+(activeSince?now-activeSince:0))/1000,stamp=t=>t?Math.max(0,Math.floor((now-t)/1000))+'秒前':'—';
- put('leftCount',stats.left+' / '+stamp(stats.lastLeft));put('rightCount',stats.right+' / '+stamp(stats.lastRight));put('unknownCount',stats.unknown);put('seriesCount',stats.a+' / '+stats.b);put('rate',sec?(rx.bytes/sec).toFixed(0)+' B/s':'—');put('duplicateRate',rx.accepted+rx.duplicates?(100*rx.duplicates/(rx.accepted+rx.duplicates)).toFixed(1)+'%':'—');put('cameraDiag',capture.width+'×'+capture.height+' / 認識処理 '+(sec?stats.frames/sec:0).toFixed(1)+' fps');put('decodeDiag',stats.ms.toFixed(1)+' ms');put('rejected',stats.invalid);
+ put('leftCount',stats.left+' / '+stamp(stats.lastLeft));put('rightCount',stats.right+' / '+stamp(stats.lastRight));put('unknownCount',stats.unknown);put('seriesCount',stats.a+' / '+stats.b);put('rate',sec?(rx.bytes/sec).toFixed(0)+' B/s':'—');put('duplicateRate',rx.accepted+rx.duplicates?(100*rx.duplicates/(rx.accepted+rx.duplicates)).toFixed(1)+'%':'—');put('cameraDiag',capture.width+'×'+capture.height+' / 映像 '+(sec?(videoFrames+(activeSince?Math.max(0,($('video').getVideoPlaybackQuality?.().totalVideoFrames??videoFrameBase)-videoFrameBase):0))/sec:0).toFixed(1)+' fps / 認識 '+(sec?stats.frames/sec:0).toFixed(1)+' fps');put('decodeDiag',stats.ms.toFixed(1)+' ms');put('rejected',stats.invalid);
  if(!stream)return;stats.window=stats.window.filter(([t])=>now-t<8000);
  const l=stats.window.filter(x=>x[1]==='left').length,r=stats.window.filter(x=>x[1]==='right').length,u=stats.window.filter(x=>x[1]==='unknown').length;
  if(now-activeSince<3000)return;
@@ -124,7 +124,7 @@ function updateDiag(){
 async function copy(text){try{await navigator.clipboard.writeText(text)}catch{const d=document.createElement('dialog'),p=document.createElement('p'),a=document.createElement('textarea'),b=document.createElement('button');p.textContent='自動コピーできません。内容を選択して Ctrl+C でコピーしてください。';a.value=text;a.readOnly=true;a.rows=5;b.textContent='閉じる';b.onclick=()=>d.close();d.append(p,a,b);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();a.focus();a.select()}}
 $('copyDiag').onclick=()=>{updateDiag();void copy(['leftCount','rightCount','unknownCount','seriesCount','rate','duplicateRate','cameraDiag','decodeDiag','rejected'].map(id=>id+': '+$(id).textContent).join('\n'))};
 let urls=new Set();
-$('save').onclick=()=>{try{const output=rx.output();if(typeof output==='string'){void copy(output);return}const url=URL.createObjectURL(new Blob([output],{type:'application/octet-stream'})),a=document.createElement('a');urls.add(url);a.href=url;a.download=OQT.safeName(rx.meta.name);a.click();setTimeout(()=>{URL.revokeObjectURL(url);urls.delete(url)},30000)}catch{error('rxNotice','保存できません。ブラウザの設定を確認してください。')}};
+$('save').onclick=()=>{try{const output=rx.output();if(typeof output==='string'){void copy(output);return}if(urls.size){error('rxNotice','保存処理中です。しばらくして再度操作してください。');return}const url=URL.createObjectURL(new Blob([output],{type:'application/octet-stream'})),a=document.createElement('a');urls.add(url);a.href=url;a.download=OQT.safeName(rx.meta.name);a.click();setTimeout(()=>{URL.revokeObjectURL(url);urls.delete(url)},30000)}catch{error('rxNotice','保存できません。ブラウザの設定を確認してください。')}};
 function tab(send){
  if(send===$('receive').hidden)return;
  if(send){if(rx.meta&&!confirm('受信済みデータを破棄して送信画面に切り替えますか？'))return;resetRx()}

@@ -1,7 +1,7 @@
 /* Independent OQT v1 wire format. */
 'use strict';
 const OQT = (() => {
-  const MAX=100000000, BLOCK=960, MAX_COUNT=Math.ceil(MAX/BLOCK), enc=new TextEncoder(), dec=new TextDecoder('utf-8',{fatal:true});
+  const MAX=100000000, BLOCK=960, MAX_COUNT=Math.ceil(MAX/BLOCK), enc=new TextEncoder(), dec=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
   const count=size=>Math.max(1,Math.ceil(size/BLOCK));
   const eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
   const ensure=(ok,msg)=>{if(!ok)throw new Error(msg)};
@@ -28,12 +28,12 @@ const OQT = (() => {
     return {size,total,kind,hash:a.slice(9,41),name:dec.decode(a.subarray(43))}
   }
   function makeMeta(size,kind,name,hash){
-    validateSize(size);const b=enc.encode(name),a=new Uint8Array(43+b.length),v=view(a);
+    validateSize(size);ensure((kind===0||kind===1)&&hash.length===32,'メタデータ値');const b=enc.encode(name),a=new Uint8Array(43+b.length),v=view(a);
     v.setUint32(0,size);v.setUint32(4,count(size));a[8]=kind;a.set(hash,9);v.setUint16(41,b.length);a.set(b,43);metadata(a);return a
   }
   async function sender(data,kind,name){
     validateSize(data.length);ensure(data instanceof Uint8Array,'データ型');
-    if(kind===0){name=safeName(name);while(enc.encode(name).length>255)name=Array.from(name).slice(0,-1).join('')}
+    if(kind===0){name=safeName(name);while(enc.encode(name).length>255)name=Array.from(name).slice(0,-1).join('');name=safeName(name)}
     else name='';
     const id=crypto.getRandomValues(new Uint8Array(16)),meta=makeMeta(data.length,kind,name,await digest(data));
     return {data,id,meta,total:count(data.length),kind,name,make(index,series){return index===-1?frame(id,0,series,0,meta):frame(id,1,series,index,data.subarray(index*BLOCK,(index+1)*BLOCK))}}
