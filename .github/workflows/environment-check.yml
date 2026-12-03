@@ -5,13 +5,19 @@ on:
 permissions:
   contents: read
 jobs:
-  smoke:
+  runner-network:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 4
+    steps:
+      - run: node --version && npm --version
+      - run: npm ping --registry=https://registry.npmjs.org --fetch-retries=0 --fetch-timeout=15000
+      - run: npm view qrcode version --fetch-retries=0 --fetch-timeout=15000
+  branch-checkout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          ref: chore/chatgpt-environment-check-20261203
+          persist-credentials: false
       - run: node environment-check.mjs
-      - run: npm ping --registry=https://registry.npmjs.org --fetch-retries=0 --fetch-timeout=15000
