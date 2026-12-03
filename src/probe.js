@@ -26,7 +26,7 @@ function run(){
   }
   const both=results.filter(r=>r.mode==='both'||r.mode==='swapped');
   const average=(rows,key)=>rows.reduce((s,r)=>s+r[key],0)/rows.length;
-  const result={ok:results.every(r=>r.ok),cases:results.length,meanPairEncodeMs:average(both,'encodeMs'),meanPairDecodeMs:average(both,'decodeMs'),results};
+  const result={ok:results.every(r=>r.ok),cases:results.length,meanPairEncodeMs:average(both,'encodeMs'),meanPairDecodeMs:average(both,'decodeMs'),warmMeanPairDecodeMs:average(both.slice(1),'decodeMs'),maxPairDecodeMs:Math.max(...both.map(r=>r.decodeMs)),results};
   document.querySelector('#result').textContent=JSON.stringify(result,null,2);status.textContent=result.ok?'生成画像試験成功':'生成画像試験失敗';return result;
 }
 let stream=null,epoch=0;
