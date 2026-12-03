@@ -3,6 +3,9 @@ on:
   push:
     branches: ['set*/**', main]
   workflow_dispatch:
+concurrency:
+  group: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref || github.run_id }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -39,20 +42,8 @@ jobs:
           npm test
           npm run build
           BROWSER_BIN="$(command -v google-chrome || command -v chromium)" npm run browser
-      - name: Select artifact retention
-        id: retention
-        if: always() && !cancelled()
-        env:
-          CHECKPOINT: ${{ success() && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') }}
-        shell: bash
-        run: |
-          days=7
-          if [ "$CHECKPOINT" = true ]; then days=90; fi
-          limit="${GITHUB_RETENTION_DAYS:-90}"
-          if [ "$limit" -lt "$days" ]; then days="$limit"; fi
-          echo "days=$days" >> "$GITHUB_OUTPUT"
       - name: Upload review outputs
-        if: always() && !cancelled()
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: transfer-review
@@ -61,5 +52,3 @@ jobs:
             artifacts/
             docs/design-system.html
           if-no-files-found: warn
-          # Main and successful manual checkpoints retain review evidence longer.
-          retention-days: ${{ steps.retention.outputs.days }}
