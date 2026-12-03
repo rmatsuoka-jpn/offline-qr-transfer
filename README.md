@@ -14,6 +14,7 @@ npm test
 npm run build
 BROWSER_BIN=/path/to/chrome npm run browser
 ```
+Linuxでローカル実行する場合は `LANG=C.UTF-8` を設定（日本語ファイル名のブラウザ試験用）。
 Windows PowerShellでは $env:BROWSER_BIN にブラウザ実行ファイルのパスを設定し npm run browser。
 docs/design-system.html はそのままブラウザで開けるダミー画面。dist/qr-probe.html は技術試作で、製品ではない。dist/offline-qr-transfer.html は実機検証用プレビュー。CIの transfer-review artifact は検証用ZIPであり、正式配布はHTML単体とする。
 

@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id), put=(id,s)=>{if($(id).textContent!==Str
 const mode=()=>document.querySelector('input[name=layout]:checked').value;
 const encoder=new TextEncoder();
 let tx=null,schedule=null,running=false,timer=0,lastUpdate=-Infinity,currentPair=null,partial=false,preparing=false,prepareInFlight=false,txEpoch=0;
-let rx=new OQT.Receiver(),stream=null,camEpoch=0,scanTimer=0,starting=false,activeSince=0,lastProgress=0,activeMs=0;
+let rx=new OQT.Receiver(),stream=null,camEpoch=0,scanTimer=0,starting=false,activeSince=0,lastProgress=0,activeMs=0,foreignTransfer=false;
 let stats=freshStats(),lastVideoTime=-1,videoFrameBase=0,videoFrames=0;
 function freshStats(){return {left:0,right:0,unknown:0,lastLeft:0,lastRight:0,a:0,b:0,invalid:0,frames:0,ms:0,window:[]}}
 function state(id,msg){put(id,msg)}
@@ -33,7 +33,7 @@ $('inputApply').onclick=async()=>{
  resetTx();const epoch=++txEpoch;preparing=true;prepareInFlight=true;$('inputDialog').close();state('sendState','準備中');
  const data=kind===0?new Uint8Array(await file.arrayBuffer()):encoder.encode(text);
  const candidate=await OQT.sender(data,kind,kind===0?file.name:'');
- if(epoch!==txEpoch)return;tx=candidate;schedule=new OQT.Schedule(tx.total);preparing=false;makeMap();put('sourceInfo',(kind===0?tx.name:'UTF-8テキスト')+' · '+bytes(data.length));$('sourceInfo').title=$('sourceInfo').textContent;state('sendState','準備完了');$('pause').disabled=false;put('pause','送信開始')
+ if(epoch!==txEpoch)return;tx=candidate;schedule=new OQT.Schedule(tx.total);syncMode();preparing=false;makeMap();put('sourceInfo',(kind===0?tx.name:'UTF-8テキスト')+' · '+bytes(data.length));$('sourceInfo').title=$('sourceInfo').textContent;state('sendState','準備完了');$('pause').disabled=false;put('pause','送信開始')
  }catch(e){preparing=false;if($('inputDialog').open){$('inputError').hidden=false;put('inputError',e.message)}else error('sendState','準備できません。容量・ブラウザの設定を確認してください。')}finally{prepareInFlight=false}
 };
 $('reset').onclick=()=>{if((tx||preparing)&&!confirm('送信データを破棄しますか？'))return;resetTx()};
@@ -72,7 +72,7 @@ function updateRx(){
  const missing=[];rx.remaining.forEach((n,i)=>{const c=map.children[i],no=String(i+1).padStart(2,'0'),label=no+' '+(n?'不足':'完了');c.className='cell '+(n?'missing':'complete');if(c.textContent!==label)c.textContent=label;if(n)missing.push(no)});
  put('missing',missing.length?'不足区画：'+missing.join('、'):'不足区画なし');
 }
-function resetRx(){stopCamera();rx=new OQT.Receiver();stats=freshStats();activeMs=0;videoFrames=0;lastProgress=0;updateRx();updateDiag();state('receiveState','待機中');normal('rxNotice','カメラを開始してください。')}
+function resetRx(){stopCamera();rx=new OQT.Receiver();stats=freshStats();activeMs=0;videoFrames=0;lastProgress=0;foreignTransfer=false;updateRx();updateDiag();state('receiveState','待機中');normal('rxNotice','カメラを開始してください。')}
 $('rxReset').onclick=()=>{if(rx.meta&&!confirm('受信済みデータを破棄しますか？'))return;resetRx()};
 async function listCameras(){try{const list=await navigator.mediaDevices.enumerateDevices(),old=$('camera').value;const sel=$('camera');sel.replaceChildren(new Option('既定のカメラ',''));list.filter(d=>d.kind==='videoinput'&&d.deviceId).forEach((d,i)=>sel.add(new Option(d.label||'カメラ '+(i+1),d.deviceId)));if([...sel.options].some(o=>o.value===old))sel.value=old}catch{}}
 function stopCamera(msg='停止'){
@@ -82,12 +82,12 @@ function stopCamera(msg='停止'){
 }
 async function startCamera(){
  if(starting||stream||['verified','verifying','failed'].includes(rx.state))return;
- stopCamera();const epoch=camEpoch;starting=true;$('cameraStart').disabled=true;$('cameraStop').disabled=false;$('camera').disabled=true;state('cameraState','起動中');
+ stopCamera();const epoch=camEpoch;starting=true;$('cameraStart').disabled=true;$('cameraStop').disabled=false;$('camera').disabled=true;state('cameraState','起動中');normal('bias','カメラ起動中');
  try{if(!navigator.mediaDevices?.getUserMedia)throw Error('API');const chosen=$('camera').value;
  const candidate=await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:1280,max:1920},height:{ideal:720,max:1080},...(chosen?{deviceId:{exact:chosen}}:{})}});
  if(epoch!==camEpoch){candidate.getTracks().forEach(t=>t.stop());return}stream=candidate;
  for(const t of stream.getTracks())t.addEventListener('ended',()=>{if(epoch===camEpoch){stopCamera('切断');error('rxNotice','カメラが切断されました。受信データは保持しています。再接続して開始してください。')}});
- $('video').srcObject=stream;await $('video').play();if(epoch!==camEpoch)return;starting=false;activeSince=performance.now();lastProgress=activeSince;stats.window=[];lastVideoTime=-1;videoFrameBase=$('video').getVideoPlaybackQuality?.().totalVideoFrames??0;state('cameraState','起動中');state('receiveState','受信中');normal('rxNotice','メタデータまたはデータを受信しています。');void listCameras();scan(epoch)
+ $('video').srcObject=stream;await $('video').play();if(epoch!==camEpoch)return;starting=false;activeSince=performance.now();lastProgress=activeSince;stats.window=[];lastVideoTime=-1;videoFrameBase=$('video').getVideoPlaybackQuality?.().totalVideoFrames??0;state('cameraState','稼働中');normal('bias','認識待ち。QR全体を映してください。');state('receiveState','受信中');normal('rxNotice','メタデータまたはデータを受信しています。');void listCameras();scan(epoch)
  }catch{if(epoch!==camEpoch)return;stopCamera('起動失敗');error('rxNotice','カメラを起動できません。接続・権限・管理ポリシーを確認してください。')}
 }
 $('cameraStart').onclick=startCamera;$('cameraStop').onclick=()=>{stopCamera();state('receiveState','停止（データ保持）')};
@@ -105,8 +105,8 @@ function scan(epoch){
  try{const b=Uint8Array.from(found.binaryData);frames.push({b,pos,f:OQT.parse(b)})}catch{stats.invalid++}
  }
  stats.frames++;stats.ms=performance.now()-t;frames.sort((a,b)=>a.f.type-b.f.type);
- for(const {b,pos} of frames){try{const result=rx.ingest(b);note(pos,result.f,now);if(result.status==='data'||result.status==='ready'){lastProgress=now}if(result.status==='ready'){void finish(rx);break}}catch{stats.invalid++}}
- updateRx();updateDiag();if(rx.meta&&rx.state==='receiving'&&now-lastProgress>15000)normal('rxNotice','進捗が停止しています。不足区画を送信側で選択し再送してください。');
+ for(const {b,pos,f} of frames){try{if(rx.id&&f.type===0&&f.id.some((v,i)=>v!==rx.id[i])){OQT.metadata(f.payload);foreignTransfer=true;stats.invalid++;continue}const result=rx.ingest(b);if(foreignTransfer){foreignTransfer=false;normal('rxNotice','メタデータまたはデータを受信しています。')}note(pos,result.f,now);if(result.status==='data'||result.status==='ready'){lastProgress=now}if(result.status==='ready'){void finish(rx);break}}catch{stats.invalid++}}
+ updateRx();updateDiag();if(rx.meta&&rx.state==='receiving'){if(foreignTransfer)error('rxNotice','別の転送データを検出しました。現在の受信を継続する場合は元のデータを再送してください。新しいデータを受信する場合は受信をリセットしてください。');else if(now-lastProgress>15000)normal('rxNotice','進捗が停止しています。不足区画を送信側で選択し再送してください。')}
  }}catch{stopCamera('読取失敗');error('rxNotice','読み取りに失敗しました。再接続してください。')}
  if(epoch===camEpoch&&stream)scanTimer=setTimeout(()=>scan(epoch),70)
 }
