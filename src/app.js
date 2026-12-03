@@ -96,7 +96,7 @@ function note(pos,f,now){if(pos==='left'){stats.left++;stats.lastLeft=now}else i
 function scan(epoch){
  if(epoch!==camEpoch||!stream)return;const v=$('video'),now=performance.now();
  try{if(v.videoWidth&&v.videoHeight&&v.currentTime!==lastVideoTime){
- lastVideoTime=v.currentTime;capture.width=Math.min(v.videoWidth,1920);capture.height=Math.min(v.videoHeight,1080);cx.drawImage(v,0,0,capture.width,capture.height);const t=performance.now();
+ lastVideoTime=v.currentTime;const w=Math.min(v.videoWidth,1920),h=Math.min(v.videoHeight,1080);if(capture.width!==w||capture.height!==h){capture.width=w;capture.height=h}cx.drawImage(v,0,0,capture.width,capture.height);const t=performance.now();
  const frames=[];
  for(const region of regions(capture.width,capture.height)){const image=cx.getImageData(region.x,region.y,region.width,region.height),found=jsQR(image.data,region.width,region.height,{inversionAttempts:'dontInvert'});if(!found)continue;
  // Fixed ROI establishes physical position only if all reported corners lie inside its bounds.
@@ -110,7 +110,7 @@ function scan(epoch){
  }}catch{stopCamera('読取失敗');error('rxNotice','読み取りに失敗しました。再接続してください。')}
  if(epoch===camEpoch&&stream)scanTimer=setTimeout(()=>scan(epoch),70)
 }
-async function finish(session){stopCamera('完了');state('receiveState','照合中');normal('rxNotice','SHA-256を照合しています。');const ok=await session.verify();if(rx!==session)return;updateRx();state('receiveState',ok?'照合成功':'照合失敗');if(ok)normal('rxNotice','SHA-256照合成功。明示操作で保存・コピーできます。');else error('rxNotice','完全性照合失敗。保存できません。リセットして再受信してください。')}
+async function finish(session){stopCamera('完了');$('cameraStart').disabled=true;state('receiveState','照合中');normal('rxNotice','SHA-256を照合しています。');const ok=await session.verify();if(rx!==session)return;updateRx();state('receiveState',ok?'照合成功':'照合失敗');if(ok)normal('rxNotice','SHA-256照合成功。明示操作で保存・コピーできます。');else error('rxNotice','完全性照合失敗。保存できません。リセットして再受信してください。')}
 function updateDiag(){
  const now=performance.now(),sec=(activeMs+(activeSince?now-activeSince:0))/1000,stamp=t=>t?Math.max(0,Math.floor((now-t)/1000))+'秒前':'—';
  put('leftCount',stats.left+' / '+stamp(stats.lastLeft));put('rightCount',stats.right+' / '+stamp(stats.lastRight));put('unknownCount',stats.unknown);put('seriesCount',stats.a+' / '+stats.b);put('rate',sec?(rx.bytes/sec).toFixed(0)+' B/s':'—');put('duplicateRate',rx.accepted+rx.duplicates?(100*rx.duplicates/(rx.accepted+rx.duplicates)).toFixed(1)+'%':'—');put('cameraDiag',capture.width+'×'+capture.height+' / 映像 '+(sec?(videoFrames+(activeSince?Math.max(0,($('video').getVideoPlaybackQuality?.().totalVideoFrames??videoFrameBase)-videoFrameBase):0))/sec:0).toFixed(1)+' fps / 認識 '+(sec?stats.frames/sec:0).toFixed(1)+' fps');put('decodeDiag',stats.ms.toFixed(1)+' ms');put('rejected',stats.invalid);
