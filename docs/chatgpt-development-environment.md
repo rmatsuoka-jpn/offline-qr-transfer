@@ -283,7 +283,7 @@ pushごとにCIが起動するため、開発途中の失敗通知メールが�
 | npm cache | 依存が小さく現状短時間。必要時にlockfileキーでダウンロードキャッシュを検討。node_modulesを無条件に再利用しない |
 | ubuntu-slim / ARM | Chrome・仮想カメラ・日本語フォント環境を維持するため不採用。別プロジェクトでは同一試験の実行時間・コスト・互換性を計測 |
 | 並列化 / ジョブ分割 | 1ジョブを維持。起動・分単位切上げ・セットアップ重複を考慮 |
-| artifact保持 | 追加提案。開発途中/失敗7日、成功したmain/手動90日を目安に設定上限内で保存 |
+| artifact保持 | 追加提案。開発ブランチ自動7日、main/手動90日（成功・失敗共通）、別repoの設定上限を確認 |
 
 ### 10.3 コミットとCIの実行単位
 複数ファイルを機能単位で1コミットにする第9.1節の手順に加え、次の機能のtreeは直前に作ったtree、parentは直前に作ったcommitを指定し、最終commitまで連結してから最初のHEADをexpected_shaとしてupdate_refを1回行う。途中のcommitをブランチにpushする必要はない。これで履歴と検証頻度を独立させる。失敗時は現HEADを再取得し、未反映のcommitを含めて差分を確認。初回環境検証・依存ロック取得・中間結果が必要な場合は個別pushが適切。最終HEADの全CIは省略しない。
@@ -291,7 +291,7 @@ pushごとにCIが起動するため、開発途中の失敗通知メールが�
 現行workflowでは開発branchのpushだけを同じconcurrency groupにまとめる。mainとworkflow_dispatchはrun_idで分離するため、互いにキャンセルしない。キャンセルは成功ではなく、最終HEADとCI結論を照合する。checkoutは従来の公開SHA-256 Git形式の手順とHEAD照合を維持する。高速にpushすると古いrefの取得がHEAD不一致になる場合があり、最新HEADで再検証する。意図的に中間証跡を残したい場合は完了を待って次のpushを行う。
 
 ### 10.4 証跡・費用管理
-失敗時も生成済みartifactをアップロードするが、キャンセル済みはアップロードを省略する。成功したmain・手動の最終検証は90日、開発中および失敗は7日（リポジトリのretention_days上限以内）。長期保持したい開発ブランチの最終候補は手動全検証で取得するか期限前に回収。既存artifactは遡及変更しない。正式版はGitHub Releases、検証判断はMarkdown。公開標準ランナーであっても利用制限・保存期限は存在する。
+既存の if: always() を維持し、失敗時も生成済みartifactをアップロードする。開発ブランチの自動実行は7日、main・手動実行は90日（成功・失敗共通）。現在のリポジトリのartifact上限90日を実績から確認。別リポジトリで上限が短い場合は値を調整する。キャンセルされた実行の成果物は保証しない。長期保持したい開発ブランチの最終候補は手動全検証で取得するか期限前に回収。既存artifactは遡及変更しない。正式版はGitHub Releases、検証判断はMarkdown。公開標準ランナーであっても利用制限・保存期限は存在する。
 
 別の非公開リポジトリで開始する場合：
 1. GitHubプラグインのアクセス権、リポジトリの可視性、Git object format、checkout認証を確認。現在の匿名fetchは非公開に適用できない。トークンは秘密のまま最小権限で扱い、ログに出さない。
@@ -300,3 +300,6 @@ pushごとにCIが起動するため、開発途中の失敗通知メールが�
 4. 軽いジョブのみslim等を候補にし、基準の同一試験・runner互換・実費で評価する。不要な実行を減らすことと必要な品質を維持することを両立。自動検証環境が使えない場合はChatGPT内で実施できる検証を先に行い、実施不能な部分のみ理由を明記してCodexへ。
 
 公式資料（2026-12-04確認）：[Billing and usage](https://docs.github.com/en/actions/concepts/billing-and-usage)、[Workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)、[Artifact retention](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository)。今回の設定変更の実測結果・残る未検証事項は#20のPRに記録する。
+
+### 10.5 設定検証での注意
+初回設定（runs 47222274405、47222280613）と複雑な条件式の簡略化（47222444596、47222527292、47222671340）はジョブ開始前に失敗し、ジョブ一覧が空で詳細なエラーを取得できなかった。原因は断定しない。既存の if: always() に戻し、concurrency groupとretention-daysの式を簡潔にした構成に修正。旧run 47222592124は後続pushによりcancelledとなったことをAPIで確認した。main/手動の長期保存・独立実行は設定上の判断で、今回実行せず。失敗時だけ7日に短縮する案、キャンセル時のupload条件変更、上限の動的計算は現環境での実行に失敗したため採用しない。最終HEADのCI結果と保存期限はPR #21に記録する。
