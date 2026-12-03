@@ -3,6 +3,10 @@ on:
   push:
     branches: ['set*/**', main]
   workflow_dispatch:
+concurrency:
+  # Only supersede automatic runs on the same development branch.
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/set') && github.ref || github.run_id }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -40,7 +44,7 @@ jobs:
           npm run build
           BROWSER_BIN="$(command -v google-chrome || command -v chromium)" npm run browser
       - name: Upload review outputs
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: transfer-review
@@ -49,3 +53,5 @@ jobs:
             artifacts/
             docs/design-system.html
           if-no-files-found: warn
+          # Main and successful manual checkpoints retain review evidence longer.
+          retention-days: ${{ success() && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && (fromJSON(github.retention_days) >= 90 && 90 || github.retention_days) || (fromJSON(github.retention_days) >= 7 && 7 || github.retention_days) }}
