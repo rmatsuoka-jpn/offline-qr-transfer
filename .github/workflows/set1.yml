@@ -43,7 +43,7 @@ jobs:
           npm run build
           BROWSER_BIN="$(command -v google-chrome || command -v chromium)" npm run browser
       - name: Upload review outputs
-        if: always()
+        if: success() || failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: transfer-review
@@ -52,3 +52,4 @@ jobs:
             artifacts/
             docs/design-system.html
           if-no-files-found: warn
+          retention-days: ${{ success() && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && 90 || 7 }}
