@@ -1,7 +1,7 @@
 # ChatGPT 開発環境リファレンス
 
 初回検証日：2026-12-03（JST）  
-追試・更新：2026-12-04（JST、SET 1）  
+追試・更新：2026-12-04（JST、SET 1・SET 2・CI運用整理）  
 検証対象：[rmatsuoka-jpn/offline-qr-transfer](https://github.com/rmatsuoka-jpn/offline-qr-transfer)（公開リポジトリ）
 
 ## 1. 結論
@@ -145,7 +145,7 @@ probe().catch(e => { console.error(e); process.exitCode = 1; });
 6. CIの結果とログを確認し、失敗箇所を修正。未実施のテストを成功扱いにしない。
 7. ChatGPTとCIの双方で実施不能な作業だけをCodexへ切り分ける。物理PC・カメラはユーザーによる実機試験へ。
 
-## 7. 未確認事項（SET 1後）
+## 7. 未確認事項（SET 1後の履歴。SET 2で更新された点は第10節）
 
 - 最終製品の実効性能、長時間の動的QR認識、実際の100MB転送。合成動画による短時間の動的認識は確認済み。
 - 本体の単一HTMLビルド、正式リリース、Windows 11 Edge/Chromeの実機動作。試作HTMLのビルドとCI成果物のアップロード・ダウンロードは確認済み。
@@ -154,7 +154,7 @@ probe().catch(e => { console.error(e); process.exitCode = 1; });
 
 ## 8. 新しい開発チャットへの引継ぎ文（コピー用）
 
-> 開発・検証は原則ChatGPTで実施してください。GitHub操作はGitHubプラグインを利用し、ローカル実行環境でGitHubやnpmへの直接接続が失敗しても、GitHubプラグインとGitHub Actionsで代替できるか確認してください。2026-12-03〜04に検証した環境リファレンスを参照してください：https://github.com/rmatsuoka-jpn/offline-qr-transfer/blob/main/docs/chatgpt-development-environment.md 。対象リポジトリのGitオブジェクト形式・権限・CIを再確認し、第9節の複数ファイルコミット、npmロックファイル回収、CI成果物の取得・目視検証、通知運用を活用してください。実施できない部分だけを具体的な理由と作業範囲を添えてCodexへ切り分けてください。物理環境が必要な検証は別途実機で行い、未検証を明記してください。
+> 開発・検証は原則ChatGPTで実施してください。GitHub操作はGitHubプラグインを利用し、ローカル実行環境でGitHubやnpmへの直接接続が失敗しても、GitHubプラグインとGitHub Actionsで代替できるか確認してください。2026-12-03〜04に検証した環境リファレンスを参照してください：https://github.com/rmatsuoka-jpn/offline-qr-transfer/blob/main/docs/chatgpt-development-environment.md 。対象リポジトリのGitオブジェクト形式・権限・CIを再確認し、第9節の複数ファイルコミット、npmロックファイル回収、CI成果物の取得・目視検証、通知運用と、第10節のSET 2実績・CI効率化・非公開リポジトリの注意点を活用してください。実施できない部分だけを具体的な理由と作業範囲を添えてCodexへ切り分けてください。物理環境が必要な検証は別途実機で行い、未検証を明記してください。
 
 ## 9. SET 1実開発で得た再利用可能なノウハウ（2026-12-04 JST）
 
@@ -262,3 +262,41 @@ pushごとにCIが起動するため、開発途中の失敗通知メールが�
 | [PR #17](https://github.com/rmatsuoka-jpn/offline-qr-transfer/pull/17) | 機能単位コミット、ドラフトPRからレビュー可能への変更成功。ユーザー承認前は未マージ |
 
 製品固有の実測値・受入条件・未解決事項は [SET 1検証記録](set1-verification.md) に分離する。別プロジェクトで再利用する場合は、これらの証跡を参考にしつつ、対象リポジトリの権限・runner・ネットワーク・ブラウザを再確認する。
+
+## 10. SET 2実績とCI運用改善（2026-12-04 JST、#20）
+
+### 10.1 SET 2で確認できた範囲
+- PR #18をユーザー承認後にmainへマージ。検証済みHEAD fb7a957311b822ea9f5e8a5c8784536363074de07acbac72fb248e0e070fd3c4、[最終CI 47219695627](https://github.com/rmatsuoka-jpn/offline-qr-transfer/actions/runs/47219695627)成功。[マージ後main CI 47221241608](https://github.com/rmatsuoka-jpn/offline-qr-transfer/actions/runs/47221241608)も成功。
+- GitHubプラグインで機能単位の複数ファイル変更、回帰修正、PR更新・マージ、Issue整理、CIログ・artifact取得まで完結。Codexへの委譲なし。単一HTML、実QRデコーダー、仮想カメラの欠落・重複・切断/再接続・保存、100MB論理復元、UI確認をCIで実施。第三者レビュー指摘を最小限の回帰試験で修正。製品固有の詳細は [SET 2検証記録](set2-verification.md) とPR #18。
+- SET 2の最終成果物 [artifact 15781081585](https://github.com/rmatsuoka-jpn/offline-qr-transfer/actions/runs/47219695627/artifacts/15781081585) を取得し、PNGとHTMLを確認。Windows物理カメラ・明滅・100MB光学転送・実機クリップボード等は未確認、SET 3へ。
+- 2026-12-04 07:49 JST頃、Actions一覧は環境検証・SET 1・SET 2を含む36実行（mainの1件は当時実行中）。複数の開発pushが重なった。これはAPI上の実行件数で課金時間ではない。最終SET 2 runの作成から完了までは約72秒。改善前後の節約額・時間の実測ではない。
+
+### 10.2 優先順位と採否
+参考記事：[GitHub Actionsの無料枠を使い果たしたので、コスト改善策を試して改善・悪化したこと](https://handat.hatenablog.com/entry/github-actions-cost-reduction)（2026-11-03）。記事は非公開リポジトリの実測に基づく。公開の本リポジトリは標準runnerのcompute無料だが、待ち時間・重複実行・保存の効率化を目的に採用する。
+
+| 施策 | 今回の判断 |
+| --- | --- |
+| timeout | 15分を維持。ハング等の無駄な消費を抑える |
+| branches | 既存set*/**・mainと手動起動を維持 |
+| concurrency | 同一開発ブランチのpushを最新に集約、main/手動は独立 |
+| paths / Draft | 今回は不採用。docs/design-system.html等も検証対象。開発中にCIが必要。別プロジェクトでは実依存・必須チェック・手動最終試験を考慮し選択 |
+| npm cache | 依存が小さく現状短時間。必要時にlockfileキーでダウンロードキャッシュを検討。node_modulesを無条件に再利用しない |
+| ubuntu-slim / ARM | Chrome・仮想カメラ・日本語フォント環境を維持するため不採用。別プロジェクトでは同一試験の実行時間・コスト・互換性を計測 |
+| 並列化 / ジョブ分割 | 1ジョブを維持。起動・分単位切上げ・セットアップ重複を考慮 |
+| artifact保持 | 追加提案。開発途中/失敗7日、成功したmain/手動90日を目安に設定上限内で保存 |
+
+### 10.3 コミットとCIの実行単位
+複数ファイルを機能単位で1コミットにする第9.1節の手順に加え、次の機能のtreeは直前に作ったtree、parentは直前に作ったcommitを指定し、最終commitまで連結してから最初のHEADをexpected_shaとしてupdate_refを1回行う。途中のcommitをブランチにpushする必要はない。これで履歴と検証頻度を独立させる。失敗時は現HEADを再取得し、未反映のcommitを含めて差分を確認。初回環境検証・依存ロック取得・中間結果が必要な場合は個別pushが適切。最終HEADの全CIは省略しない。
+
+現行workflowでは開発branchのpushだけを同じconcurrency groupにまとめる。mainとworkflow_dispatchはrun_idで分離するため、互いにキャンセルしない。キャンセルは成功ではなく、最終HEADとCI結論を照合する。checkoutは従来の公開SHA-256 Git形式の手順とHEAD照合を維持する。高速にpushすると古いrefの取得がHEAD不一致になる場合があり、最新HEADで再検証する。意図的に中間証跡を残したい場合は完了を待って次のpushを行う。
+
+### 10.4 証跡・費用管理
+失敗時も生成済みartifactをアップロードするが、キャンセル済みはアップロードを省略する。成功したmain・手動の最終検証は90日、開発中および失敗は7日（リポジトリのretention_days上限以内）。長期保持したい開発ブランチの最終候補は手動全検証で取得するか期限前に回収。既存artifactは遡及変更しない。正式版はGitHub Releases、検証判断はMarkdown。公開標準ランナーであっても利用制限・保存期限は存在する。
+
+別の非公開リポジトリで開始する場合：
+1. GitHubプラグインのアクセス権、リポジトリの可視性、Git object format、checkout認証を確認。現在の匿名fetchは非公開に適用できない。トークンは秘密のまま最小権限で扱い、ログに出さない。
+2. GitHubのBilling and licensingで実際のプラン・残枠・予算/停止設定を確認。利用者の予算を勝手に増額しない。他リポジトリ・対象サービスとの共有枠も考慮。
+3. 標準ランナーの無料枠/単価は変更されるので公式情報を確認。ジョブ単位の分切上げを含む費用で比較。実行時間やセットアップの増加で安いrunnerが逆効果になる場合がある。
+4. 軽いジョブのみslim等を候補にし、基準の同一試験・runner互換・実費で評価する。不要な実行を減らすことと必要な品質を維持することを両立。自動検証環境が使えない場合はChatGPT内で実施できる検証を先に行い、実施不能な部分のみ理由を明記してCodexへ。
+
+公式資料（2026-12-04確認）：[Billing and usage](https://docs.github.com/en/actions/concepts/billing-and-usage)、[Workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)、[Artifact retention](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository)。今回の設定変更の実測結果・残る未検証事項は#20のPRに記録する。
