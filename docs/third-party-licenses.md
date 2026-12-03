@@ -10,3 +10,7 @@
 ビルドで配布依存の実際の LICENSE（および NOTICE があれば全文）を読み込み、著作権を含む原文をHTMLの利用者向けライセンス欄に表示。欠落した場合はビルドを失敗させ、上流の該当版の原文を確認して保管する。JSの原著作権コメントも保持。開発依存はHTMLに含めない。
 DADS（#9記載の参照版β v2.18.3）公式ガイドを参照し独自HTML/CSSを作成する。公式コード・アイコン・フォント・ロゴは今回コピーしない。公式製品ではない。出典：https://design.digital.go.jp/dads/ 、https://design.digital.go.jp/dads/introduction/notices/ 。
 追加時は出典・版・ライセンス全文・著作権・推移依存・既知脆弱性・配布条件をレビュー。不明/非寛容ライセンスは採用保留。CI監査結果をPRに記録し、SET 3で最終監査。
+
+## 取得済みの補足原文
+qrcode-generator 1.4.4 のnpm tarballにはLICENSEがない（CI run 47130740864で検出）。上流の [1.4.4 package.json](https://github.com/kazuhikoarase/qrcode-generator/blob/5dbec88f2fb70a14282c9c3643524aa71478f4d0/js/package.json) と [同一コミットのLICENSE](https://github.com/kazuhikoarase/qrcode-generator/blob/5dbec88f2fb70a14282c9c3643524aa71478f4d0/LICENSE) を確認し、原文を [licenses/qrcode-generator-1.4.4.txt](../licenses/qrcode-generator-1.4.4.txt) に保存。Copyright (c) 2009 Kazuhiko Arase。npm版の固定版だけに対応する例外とし、他の版では再確認する。
+ロックファイルには直接4パッケージのみ、追加推移依存なし。npm auditは初回0件（47129302334、47130740864）。

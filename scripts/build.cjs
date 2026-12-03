@@ -6,8 +6,9 @@ const notices=[read('LICENSE')];
 for(const name of pkgs){
   const dir=path.join('node_modules',name),meta=JSON.parse(read(path.join(dir,'package.json')));
   const files=fs.readdirSync(dir).filter(n=>/^(licen[cs]e|notice|copying)(\.|$)/i.test(n));
-  if(!files.some(n=>/^(licen[cs]e|copying)/i.test(n)))throw new Error('License missing: '+name+' '+meta.version);
-  notices.push(name+' '+meta.version+' ('+meta.license+')\n'+files.map(n=>read(path.join(dir,n))).join('\n'));
+  const fallback=name==='qrcode-generator'&&meta.version==='1.4.4'?'licenses/qrcode-generator-1.4.4.txt':null;
+  if(!files.some(n=>/^(licen[cs]e|copying)/i.test(n))&&!fallback)throw new Error('License missing: '+name+' '+meta.version);
+  notices.push(name+' '+meta.version+' ('+meta.license+')\n'+[...(fallback?[read(fallback)]:[]),...files.map(n=>read(path.join(dir,n)))].join('\n'));
 }
 const parts=['node_modules/qrcode-generator/qrcode.js','node_modules/jsqr/dist/jsQR.js','src/roi.js','src/probe.js'];
 const scripts=parts.map(read).join('\n;\n');
