@@ -1,30 +1,43 @@
-name: Temporary ChatGPT SHA-256 checkout check
+name: Temporary ChatGPT browser environment check
 on:
   push:
     branches: [chore/chatgpt-environment-check-20261203]
 permissions:
   contents: read
 jobs:
-  sha256-checkout:
+  browser:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check out public repository with matching object format
+      - name: Install browser test driver
+        run: npm install --no-audit --no-fund --ignore-scripts --no-save playwright-core
+      - name: Check file URL and virtual camera
         shell: bash
         run: |
           set -euo pipefail
-          git --version
-          git init --object-format=sha256 .
-          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          GIT_TERMINAL_PROMPT=0 git fetch --depth=1 origin "${GITHUB_REF}"
-          git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test -f README.md
-          test -f .github/workflows/environment-check.yml
-          git rev-parse --show-object-format
-      - name: Verify npm package installation and QR generation
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm install --no-audit --no-fund --ignore-scripts --no-save qrcode@1.5.4
-          node -e "require('qrcode').toDataURL('environment smoke test').then(s=>{if(!s.startsWith('data:image/png;base64,'))process.exit(1);console.log('QR generation passed')}).catch(e=>{console.error(e);process.exit(1)})"
+          export BROWSER_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          "$BROWSER_BIN" --version
+          cat > probe.html <<'HTML'
+          <!doctype html><meta charset="utf-8"><button id="start">Start</button><video id="v" autoplay muted></video><script>
+          document.querySelector('#start').onclick=async()=>{try{const s=await navigator.mediaDevices.getUserMedia({video:true});document.querySelector('#v').srcObject=s;window.result={ok:true};}catch(e){window.result={ok:false,error:e.name+': '+e.message}}};
+          </script>
+          HTML
+          node <<'JS'
+          const {chromium}=require('playwright-core');
+          const {pathToFileURL}=require('node:url');
+          const path=require('node:path');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:process.env.BROWSER_BIN,headless:true,args:['--no-sandbox','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
+            try {
+              const page=await browser.newPage({offline:true});
+              await page.goto(pathToFileURL(path.resolve('probe.html')).href);
+              console.log('Offline file URL loaded');
+              await page.click('#start');
+              await page.waitForFunction(()=>window.result!==undefined,{},{timeout:10000});
+              const result=await page.evaluate(()=>window.result);
+              if(!result.ok)throw new Error(result.error);
+              await page.waitForFunction(()=>document.querySelector('video').videoWidth>0,{},{timeout:10000});
+              console.log('Virtual camera frame received:',await page.evaluate(()=>document.querySelector('video').videoWidth));
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
