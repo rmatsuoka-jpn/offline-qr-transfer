@@ -24,3 +24,5 @@ docs/design-system.html はそのままブラウザで開けるダミー画面�
 - [QR技術選定](docs/qr-selection.md) / [第三者ライセンス](docs/third-party-licenses.md)
 - [ChatGPT開発環境の検証記録と再現手順](docs/chatgpt-development-environment.md)
 - [MIT LICENSE](LICENSE)
+
+- [SET 1検証・レビュー記録](docs/set1-verification.md) — 実測結果、スクリーンショット、未検証事項。

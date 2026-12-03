@@ -14,3 +14,5 @@ DADS（#9記載の参照版β v2.18.3）公式ガイドを参照し独自HTML/CS
 ## 取得済みの補足原文
 qrcode-generator 1.4.4 のnpm tarballにはLICENSEがない（CI run 47130740864で検出）。上流の [1.4.4 package.json](https://github.com/kazuhikoarase/qrcode-generator/blob/5dbec88f2fb70a14282c9c3643524aa71478f4d0/js/package.json) と [同一コミットのLICENSE](https://github.com/kazuhikoarase/qrcode-generator/blob/5dbec88f2fb70a14282c9c3643524aa71478f4d0/LICENSE) を確認し、原文を [licenses/qrcode-generator-1.4.4.txt](../licenses/qrcode-generator-1.4.4.txt) に保存。Copyright (c) 2009 Kazuhiko Arase。npm版の固定版だけに対応する例外とし、他の版では再確認する。
 ロックファイルには直接4パッケージのみ、追加推移依存なし。npm auditは初回0件（47129302334、47130740864）。
+
+最終技術試作のビルド済みHTMLを取得して検査した結果、自作MIT、qrcode-generatorのMIT（著作権表示を含む）、jsQRのApache-2.0本文が利用者向けライセンス欄に含まれることを確認した（run 47133404559以前の同一ビルド内容）。日本語グリフ確認のためCIのOS側にNoto Sans CJK JPを導入するが、HTMLに同梱しない。CI用のパッケージは利用者の実行時依存ではない。正式配布前にはSET 3で再監査する。
