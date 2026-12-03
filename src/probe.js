@@ -44,3 +44,6 @@ async function start(){
 document.querySelector('#run').addEventListener('click',()=>{try{window.probeResult=run()}catch(e){window.probeResult={ok:false,error:String(e)};status.textContent='試験失敗';}});
 document.querySelector('#start').addEventListener('click',()=>{window.cameraResult=undefined;void start()});
 document.querySelector('#stop').addEventListener('click',stop);window.addEventListener('pagehide',stop);
+
+// Capture one real video frame from the explicit camera session, for SET 1 only.
+window.scanCameraFrame=()=>{if(!stream||!video.videoWidth)throw new Error('camera unavailable');const c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;const cctx=c.getContext('2d',{willReadFrequently:true});cctx.drawImage(video,0,0);return scan(cctx,c.width,c.height).map(r=>({position:r.position,bytes:r.bytes?Array.from(r.bytes):null}));};

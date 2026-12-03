@@ -8,8 +8,8 @@
   },
   "scripts": {
     "build": "node scripts/build.cjs",
-    "test": "node --test",
-    "typecheck": "tsc --allowJs --checkJs --noEmit --strict --target es2022 src/roi.js",
+    "test": "node --test test/*.test.cjs",
+    "typecheck": "tsc --allowJs --checkJs --noEmit --strict --target es2022 src/roi.js && node --check src/probe.js && node --check scripts/build.cjs && node --check scripts/browser-test.cjs",
     "browser": "node scripts/browser-test.cjs"
   },
   "dependencies": {
