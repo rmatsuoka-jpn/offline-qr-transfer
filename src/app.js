@@ -4,7 +4,7 @@
 const $=id=>document.getElementById(id), put=(id,s)=>{if($(id).textContent!==String(s))$(id).textContent=String(s)}, bytes=n=>n.toLocaleString('ja-JP')+' B';
 const mode=()=>document.querySelector('input[name=layout]:checked').value;
 const encoder=new TextEncoder();
-let tx=null,schedule=null,running=false,timer=0,currentPair=null,partial=false,preparing=false,txEpoch=0;
+let tx=null,schedule=null,running=false,timer=0,lastUpdate=-Infinity,currentPair=null,partial=false,preparing=false,prepareInFlight=false,txEpoch=0;
 let rx=new OQT.Receiver(),stream=null,camEpoch=0,scanTimer=0,starting=false,activeSince=0,lastProgress=0,activeMs=0;
 let stats=freshStats(),lastVideoTime=-1,videoFrameBase=0,videoFrames=0;
 function freshStats(){return {left:0,right:0,unknown:0,lastLeft:0,lastRight:0,a:0,b:0,invalid:0,frames:0,ms:0,window:[]}}
@@ -12,7 +12,7 @@ function state(id,msg){put(id,msg)}
 function error(id,msg){put(id,msg);$(id).classList.add('warning')}
 function normal(id,msg){put(id,msg);$(id).classList.remove('warning')}
 function stopTx(){running=false;clearTimeout(timer);timer=0;put('pause',tx?'送信再開':'送信開始');if(tx)state('sendState','一時停止');clearQR()}
-function clearQR(){currentPair=null;for(const id of ['leftQR','rightQR']){const c=$(id);const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height)}}
+function clearQR(){if(currentPair)lastUpdate=performance.now();currentPair=null;for(const id of ['leftQR','rightQR']){const c=$(id);const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height)}}
 function resetTx(){txEpoch++;preparing=false;stopTx();tx=null;schedule=null;partial=false;document.querySelector('input[value=auto]').checked=true;syncMode();$('sendMap').replaceChildren();$('txProgress').value=0;put('txLabel','—');put('sourceInfo','未選択（最大100 MB）');$('sourceInfo').title=$('sourceInfo').textContent;put('sendState','待機中');put('pause','送信開始');$('pause').disabled=true;updateSelection()}
 function syncMode(){if(schedule)schedule.setMode(mode());put('modeHint',mode()==='auto'?'周回ごとに左右を交換します。':'固定時は片側だけでは不足が残る場合があります。')}
 $('mode').onchange=syncMode;
@@ -21,20 +21,20 @@ function selected(){return new Set(boxes().filter(c=>c.checked).map(c=>Number(c.
 function updateSelection(){const s=selected();let n=0;if(tx)OQT.zones(tx.total).forEach(([a,b],i)=>{if(s.has(i))n+=Math.min(tx.data.length,b*OQT.BLOCK)-a*OQT.BLOCK});put('capacity','選択 '+bytes(n));$('resend').disabled=!tx||!s.size;$('all').disabled=$('none').disabled=$('loop').disabled=!tx}
 function makeMap(){const map=$('sendMap');map.replaceChildren();OQT.zones(tx.total).forEach((_,i)=>{const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=String(i);c.setAttribute('aria-label','区画 '+(i+1));l.append(c,String(i+1).padStart(2,'0'));map.append(l);c.onchange=updateSelection});updateSelection()}
 $('all').onclick=()=>{boxes().forEach(c=>c.checked=true);updateSelection()};$('none').onclick=()=>{boxes().forEach(c=>c.checked=false);updateSelection()};
-$('editSource').onclick=()=>{if(preparing)return;const file=$('source').value==='file';$('fileField').hidden=!file;$('textField').hidden=file;$('file').value='';$('textInput').value='';$('inputError').hidden=true;$('inputDialog').showModal()};
+$('editSource').onclick=()=>{if(prepareInFlight)return;const file=$('source').value==='file';$('fileField').hidden=!file;$('textField').hidden=file;$('file').value='';$('textInput').value='';$('inputError').hidden=true;$('inputDialog').showModal()};
 $('inputCancel').onclick=()=>$('inputDialog').close();
 $('file').onchange=()=>{const f=$('file').files[0];$('inputError').hidden=!(f&&f.size>OQT.MAX);put('inputError','最大100 MB（100,000,000バイト）を超えています。');$('inputApply').disabled=!!(f&&f.size>OQT.MAX)};
 $('inputDialog').addEventListener('close',()=>{$('file').value='';$('textInput').value='';$('inputApply').disabled=false});
 function utf8Length(s){let n=0;for(const c of s){const p=c.codePointAt(0);n+=p<128?1:p<2048?2:p<65536?3:4;if(n>OQT.MAX)break}return n}
 $('inputApply').onclick=async()=>{
- if(preparing)return;
+ if(prepareInFlight)return;
  const kind=$('source').value==='file'?0:1,file=$('file').files[0],text=$('textInput').value;
  try{if(kind===0&&!file)throw Error('ファイルを選択してください');OQT.validateSize(kind===0?file.size:utf8Length(text));if(tx&&!confirm('現在の送信データを破棄しますか？'))return;
- resetTx();const epoch=++txEpoch;preparing=true;$('inputDialog').close();state('sendState','準備中');
+ resetTx();const epoch=++txEpoch;preparing=true;prepareInFlight=true;$('inputDialog').close();state('sendState','準備中');
  const data=kind===0?new Uint8Array(await file.arrayBuffer()):encoder.encode(text);
  const candidate=await OQT.sender(data,kind,kind===0?file.name:'');
  if(epoch!==txEpoch)return;tx=candidate;schedule=new OQT.Schedule(tx.total);preparing=false;makeMap();put('sourceInfo',(kind===0?tx.name:'UTF-8テキスト')+' · '+bytes(data.length));$('sourceInfo').title=$('sourceInfo').textContent;state('sendState','準備完了');$('pause').disabled=false;put('pause','送信開始')
- }catch(e){preparing=false;if($('inputDialog').open){$('inputError').hidden=false;put('inputError',e.message)}else error('sendState','準備できません。容量・ブラウザの設定を確認してください。')}
+ }catch(e){preparing=false;if($('inputDialog').open){$('inputError').hidden=false;put('inputError',e.message)}else error('sendState','準備できません。容量・ブラウザの設定を確認してください。')}finally{prepareInFlight=false}
 };
 $('reset').onclick=()=>{if((tx||preparing)&&!confirm('送信データを破棄しますか？'))return;resetTx()};
 qrcode.stringToBytes=s=>Array.from(s,c=>c.charCodeAt(0)&255);
@@ -49,14 +49,14 @@ function paint(canvas,qr){
 function drawCurrent(){if(!currentPair)return;for(const id of ['leftQR','rightQR']){$(id).style.width='';$(id).style.height=''}paint($('leftQR'),currentPair[0]);paint($('rightQR'),currentPair[1])}
 function step(){
  if(!running||!tx)return;
- try{const p=schedule.next(),t=performance.now();currentPair=[matrix(tx.make(p.left.index,p.left.series)),matrix(tx.make(p.right.index,p.right.series))];drawCurrent();put('leftSeries',p.left.series?'B':'A');put('rightSeries',p.right.series?'B':'A');
+ try{const p=schedule.next(),t=performance.now();currentPair=[matrix(tx.make(p.left.index,p.left.series)),matrix(tx.make(p.right.index,p.right.series))];drawCurrent();lastUpdate=performance.now();put('leftSeries',p.left.series?'B':'A');put('rightSeries',p.right.series?'B':'A');
  const pct=schedule.round!==p.round?100:Math.floor(100*schedule.cursor/schedule.indices.length);$('txProgress').value=pct;put('txLabel','周回 '+(p.round+1)+' · '+pct+'%');put('txDiag','生成・描画 '+(performance.now()-t).toFixed(1)+' ms / 有効ブロック '+OQT.BLOCK+' B');
  timer=setTimeout(step,1000)
  }catch{stopTx();error('sendState','QR生成に失敗しました。再開またはリセットしてください。')}
 }
-function startTx(){if(!tx||running)return;running=true;state('sendState',partial?'部分再送中':'送信中');put('pause','一時停止');step()}
+function startTx(){if(!tx||running)return;running=true;state('sendState',partial?'部分再送中':'送信中');put('pause','一時停止');timer=setTimeout(step,Math.max(0,1000-(performance.now()-lastUpdate)))}
 $('pause').onclick=()=>running?stopTx():startTx();
-function changeTarget(s){if(!tx)return;stopTx();schedule.select(s);partial=s!==null;startTx()}
+function changeTarget(s){if(!tx)return;clearTimeout(timer);running=false;schedule.select(s);partial=s!==null;startTx()}
 $('resend').onclick=()=>{const s=selected();if(s.size)changeTarget(s)};$('loop').onclick=()=>changeTarget(null);
 $('qrSize').onchange=()=>{$('qrPair').dataset.size=$('qrSize').value;drawCurrent()};
 window.addEventListener('resize',drawCurrent);
@@ -121,7 +121,7 @@ function updateDiag(){
  else if(now-activeSince>8000&&l+r>=8&&Math.min(l,r)/(l+r)<.15)error('bias',(l>r?'左':'右')+'側に認識が偏っています。送信側を自動反転にし、カメラを調整してください。');
  else normal('bias',l&&r?'両側認識。中央ガイドに合わせてください。':'片側認識を観測中。カメラを調整してください。');
 }
-async function copy(text){try{await navigator.clipboard.writeText(text)}catch{const d=document.createElement('dialog'),p=document.createElement('p'),a=document.createElement('textarea'),b=document.createElement('button');p.textContent='自動コピーできません。内容を選択して Ctrl+C でコピーしてください。';a.value=text;a.readOnly=true;a.rows=5;b.textContent='閉じる';b.onclick=()=>d.close();d.append(p,a,b);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();a.focus();a.select()}}
+async function copy(text){try{await navigator.clipboard.writeText(text)}catch{const d=document.createElement('dialog'),p=document.createElement('p'),a=document.createElement('textarea'),b=document.createElement('button');p.textContent='自動コピーできません。内容を選択して Ctrl+C でコピーしてください。';a.value=text;a.setAttribute('aria-label','コピーする内容');a.readOnly=true;a.rows=5;b.textContent='閉じる';b.onclick=()=>d.close();d.append(p,a,b);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();a.focus();a.select()}}
 $('copyDiag').onclick=()=>{updateDiag();void copy(['leftCount','rightCount','unknownCount','seriesCount','rate','duplicateRate','cameraDiag','decodeDiag','rejected'].map(id=>id+': '+$(id).textContent).join('\n'))};
 let urls=new Set();
 $('save').onclick=()=>{try{const output=rx.output();if(typeof output==='string'){void copy(output);return}if(urls.size){error('rxNotice','保存処理中です。しばらくして再度操作してください。');return}const url=URL.createObjectURL(new Blob([output],{type:'application/octet-stream'})),a=document.createElement('a');urls.add(url);a.href=url;a.download=OQT.safeName(rx.meta.name);a.click();setTimeout(()=>{URL.revokeObjectURL(url);urls.delete(url)},30000)}catch{error('rxNotice','保存できません。ブラウザの設定を確認してください。')}};

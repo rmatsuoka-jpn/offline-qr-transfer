@@ -10,7 +10,7 @@ const OQT = (() => {
   function crc(a){let c=0xffffffff;for(const b of a)c=(c>>>8)^crcTable[(c^b)&255];return (c^0xffffffff)>>>0}
   const digest=async a=>new Uint8Array(await crypto.subtle.digest('SHA-256',a));
   function validateSize(size){ensure(Number.isSafeInteger(size)&&size>=0&&size<=MAX,'容量は100 MB以下です')}
-  function safeName(s){let n=s.replace(/[<>:"/\\|?*\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,'_').replace(/^[ .]+|[ .]+$/g,'');if(!n)n='received.bin';if(/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(\.|$)/i.test(n))n='_'+n;return n}
+  function safeName(s){let n=s.replace(/[<>:"/\\|?*\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,'_').replace(/^[ .]+|[ .]+$/g,'');if(!n)n='received.bin';if(/^(con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³]) *(\.|$)/i.test(n))n='_'+n;return n}
   function frame(id,type,series,index,payload){
     ensure(id.length===16&&payload.length<=BLOCK&&(type===0||type===1)&&(series===0||series===1)&&Number.isInteger(index)&&index>=0&&index<MAX_COUNT&&(type!==0||index===0),'不正フレーム');
     const a=new Uint8Array(32+payload.length),v=view(a);a.set([79,81,84,49,type,series]);a.set(id,6);v.setUint32(22,index);v.setUint16(26,payload.length);a.set(payload,28);v.setUint32(a.length-4,crc(a.subarray(0,-4)));return a

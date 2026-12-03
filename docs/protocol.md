@@ -1,5 +1,5 @@
 # OQT protocol v1 (SET 2)
-独立仕様。旧製品互換なし。QR byte mode、誤り訂正M、最大992バイト（SET 1の1000B試験に近い）。全整数はunsigned big endian。転送IDはcrypto.getRandomValuesの16バイト。暗号化・認証ではない。
+独立仕様。旧製品互換なし。QR byte mode、誤り訂正M、version 26固定（左右同寸法）、最大992バイト（SET 1の1000B試験に近い）。全整数はunsigned big endian。転送IDはcrypto.getRandomValuesの16バイト。暗号化・認証ではない。
 ## フレーム
 | offset | bytes | 内容 |
 |---:|---:|---|
