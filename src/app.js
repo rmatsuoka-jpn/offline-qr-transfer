@@ -2,6 +2,8 @@
 'use strict';
 (() => {
 const $=id=>document.getElementById(id), put=(id,s)=>{if($(id).textContent!==String(s))$(id).textContent=String(s)}, bytes=n=>n.toLocaleString('ja-JP')+' B';
+const sourceKind=()=>document.querySelector('input[name=sourceKind]:checked').value;
+$('source').onchange=()=>put('editSource',sourceKind()==='file'?'ファイル選択':'テキスト入力');
 const mode=()=>document.querySelector('input[name=layout]:checked').value;
 const encoder=new TextEncoder();
 let tx=null,schedule=null,running=false,timer=0,lastUpdate=-Infinity,currentPair=null,partial=false,preparing=false,prepareInFlight=false,txEpoch=0;
@@ -21,14 +23,14 @@ function selected(){return new Set(boxes().filter(c=>c.checked).map(c=>Number(c.
 function updateSelection(){const s=selected();let n=0;if(tx)OQT.zones(tx.total).forEach(([a,b],i)=>{if(s.has(i))n+=Math.min(tx.data.length,b*OQT.BLOCK)-a*OQT.BLOCK});put('capacity','選択 '+bytes(n));$('resend').disabled=!tx||!s.size;$('all').disabled=$('none').disabled=$('loop').disabled=!tx}
 function makeMap(){const map=$('sendMap');map.replaceChildren();OQT.zones(tx.total).forEach((_,i)=>{const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=String(i);c.setAttribute('aria-label','区画 '+(i+1));l.append(c,String(i+1).padStart(2,'0'));map.append(l);c.onchange=updateSelection});updateSelection()}
 $('all').onclick=()=>{boxes().forEach(c=>c.checked=true);updateSelection()};$('none').onclick=()=>{boxes().forEach(c=>c.checked=false);updateSelection()};
-$('editSource').onclick=()=>{if(prepareInFlight)return;const file=$('source').value==='file';$('fileField').hidden=!file;$('textField').hidden=file;$('file').value='';$('textInput').value='';$('inputError').hidden=true;$('inputDialog').showModal()};
+$('editSource').onclick=()=>{if(prepareInFlight)return;const file=sourceKind()==='file';$('fileField').hidden=!file;$('textField').hidden=file;$('file').value='';put('fileName','選択されていません。');$('textInput').value='';$('inputError').hidden=true;$('inputDialog').showModal()};
 $('inputCancel').onclick=()=>$('inputDialog').close();
-$('file').onchange=()=>{const f=$('file').files[0];$('inputError').hidden=!(f&&f.size>OQT.MAX);put('inputError','最大100 MB（100,000,000バイト）を超えています。');$('inputApply').disabled=!!(f&&f.size>OQT.MAX)};
-$('inputDialog').addEventListener('close',()=>{$('file').value='';$('textInput').value='';$('inputApply').disabled=false});
+$('file').onchange=()=>{const f=$('file').files[0];put('fileName',f?'選択ファイル：'+f.name:'選択されていません。');$('inputError').hidden=!(f&&f.size>OQT.MAX);put('inputError','最大100 MB（100,000,000バイト）を超えています。');$('inputApply').disabled=!!(f&&f.size>OQT.MAX)};
+$('inputDialog').addEventListener('close',()=>{$('file').value='';put('fileName','選択されていません。');$('textInput').value='';$('inputApply').disabled=false});
 function utf8Length(s){let n=0;for(const c of s){const p=c.codePointAt(0);n+=p<128?1:p<2048?2:p<65536?3:4;if(n>OQT.MAX)break}return n}
 $('inputApply').onclick=async()=>{
  if(prepareInFlight)return;
- const kind=$('source').value==='file'?0:1,file=$('file').files[0],text=$('textInput').value;
+ const kind=sourceKind()==='file'?0:1,file=$('file').files[0],text=$('textInput').value;
  try{if(kind===0&&!file)throw Error('ファイルを選択してください');OQT.validateSize(kind===0?file.size:utf8Length(text));if(tx&&!confirm('現在の送信データを破棄しますか？'))return;
  resetTx();const epoch=++txEpoch;preparing=true;prepareInFlight=true;$('inputDialog').close();state('sendState','準備中');
  const data=kind===0?new Uint8Array(await file.arrayBuffer()):encoder.encode(text);
