@@ -1,0 +1,51 @@
+name: SET 1 verification
+on:
+  push:
+    branches: ['set*/**', main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact commit (SHA-256 repository)
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          GIT_TERMINAL_PROMPT=0 git fetch --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install fixed dependencies
+        run: |
+          node --version
+          npm --version
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ls --all
+      - name: Dependency audit
+        run: npm audit --audit-level=high
+      - name: Japanese font for visual tests only
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fc-match 'Noto Sans CJK JP'
+          fc-list :lang=ja | grep -m1 'Noto Sans CJK'
+      - name: Build and test
+        run: |
+          npm run typecheck
+          npm test
+          npm run build
+          BROWSER_BIN="$(command -v google-chrome || command -v chromium)" npm run browser
+      - name: Upload review outputs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: set1-review
+          path: |
+            dist/
+            artifacts/
+            docs/design-system.html
+          if-no-files-found: warn
