@@ -6,6 +6,12 @@ const sourceKind=()=>document.querySelector('input[name=sourceKind]:checked').va
 $('source').onchange=()=>put('editSource',sourceKind()==='file'?'ファイル選択':'テキスト入力');
 const mode=()=>document.querySelector('input[name=layout]:checked').value;
 const encoder=new TextEncoder();
+// Release gate: enable only after documented SC 2.3.1 assessment.
+const STANDARD_EVALUATED=false;
+const speedInterval=()=>STANDARD_EVALUATED&&$('speed').value==='500'?500:1000;
+$('standardSpeed').disabled=!STANDARD_EVALUATED;
+if(STANDARD_EVALUATED)put('standardSpeed','標準（2ペア/秒）');
+let lastInterval=1000;
 let tx=null,schedule=null,running=false,timer=0,lastUpdate=-Infinity,currentPair=null,partial=false,preparing=false,prepareInFlight=false,txEpoch=0;
 let rx=new OQT.Receiver(),stream=null,camEpoch=0,scanTimer=0,starting=false,activeSince=0,lastProgress=0,activeMs=0,foreignTransfer=false;
 let stats=freshStats(),lastVideoTime=-1,videoFrameBase=0,videoFrames=0;
@@ -52,11 +58,14 @@ function drawCurrent(){if(!currentPair)return;for(const id of ['leftQR','rightQR
 function step(){
  if(!running||!tx)return;
  try{const p=schedule.next(),t=performance.now();currentPair=[matrix(tx.make(p.left.index,p.left.series)),matrix(tx.make(p.right.index,p.right.series))];drawCurrent();lastUpdate=performance.now();put('leftSeries',p.left.series?'B':'A');put('rightSeries',p.right.series?'B':'A');
- const pct=schedule.round!==p.round?100:Math.floor(100*schedule.cursor/schedule.indices.length);$('txProgress').value=pct;put('txLabel','周回 '+(p.round+1)+' · '+pct+'%');put('txDiag','生成・描画 '+(performance.now()-t).toFixed(1)+' ms / 有効ブロック '+OQT.BLOCK+' B');
- timer=setTimeout(step,1000)
+ const pct=schedule.round!==p.round?100:Math.floor(100*schedule.cursor/schedule.indices.length);$('txProgress').value=pct;put('txLabel','周回 '+(p.round+1)+' · '+pct+'%');lastInterval=speedInterval();put('txDiag','生成・描画 '+(performance.now()-t).toFixed(1)+' ms / 有効ブロック '+OQT.BLOCK+' B / 更新待機 '+lastInterval+' ms');
+ timer=setTimeout(step,lastInterval)
  }catch{stopTx();error('sendState','QR生成に失敗しました。再開またはリセットしてください。')}
 }
-function startTx(){if(!tx||running)return;running=true;state('sendState',partial?'部分再送中':'送信中');put('pause','一時停止');timer=setTimeout(step,Math.max(0,1000-(performance.now()-lastUpdate)))}
+// Never shorten the previous interval on resume, resend or speed changes.
+function scheduleStep(){clearTimeout(timer);timer=setTimeout(step,Math.max(0,Math.max(lastInterval,speedInterval())-(performance.now()-lastUpdate)))}
+function startTx(){if(!tx||running)return;running=true;state('sendState',partial?'部分再送中':'送信中');put('pause','一時停止');scheduleStep()}
+$('speed').onchange=()=>{if(running)scheduleStep()};
 $('pause').onclick=()=>running?stopTx():startTx();
 function changeTarget(s){if(!tx)return;clearTimeout(timer);running=false;schedule.select(s);partial=s!==null;startTx()}
 $('resend').onclick=()=>{const s=selected();if(s.size)changeTarget(s)};$('loop').onclick=()=>changeTarget(null);

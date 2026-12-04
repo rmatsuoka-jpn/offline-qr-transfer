@@ -16,6 +16,7 @@ async function main(){
  page.on('pageerror',e=>errors.push(String(e)));page.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.url())});page.on('dialog',d=>d.accept());
  try{
  await page.goto(pathToFileURL(path.resolve('dist/offline-qr-transfer.html')).href);await page.evaluate(()=>document.fonts.ready);assert.equal(await page.locator('#sendState').textContent(),'待機中');
+ assert.equal(await page.locator('#speed').inputValue(),'1000');assert(await page.locator('#standardSpeed').isDisabled());assert(await page.locator('#speed option').last().isDisabled());
  // File and text dialogs use the available width; the native file control may elide names.
  const longName='日本語の長いファイル名を確認するための試験'.repeat(3)+'.bin';await page.click('#editSource');await page.locator('#file').setInputFiles({name:longName,mimeType:'application/octet-stream',buffer:Buffer.from([1,2,3])});assert.equal(await page.locator('#fileName').textContent(),'選択ファイル：'+longName);assert((await page.locator('#inputDialog').boundingBox()).width>=760);await page.screenshot({path:path.join(artifact,'set2-file-input.png')});await page.click('#inputApply');await page.waitForFunction(()=>document.getElementById('sendState').textContent==='準備完了');assert.match(await page.locator('#sourceInfo').textContent(),/3 B/);await page.click('#reset');results.fileInputExpanded=true;
  await page.locator('input[name=sourceKind][value=text]').check();assert.equal(await page.locator('#editSource').textContent(),'テキスト入力');await page.click('#editSource');assert((await page.locator('#textInput').boundingBox()).height>=250);await page.screenshot({path:path.join(artifact,'set2-text-input.png')});await page.setViewportSize({width:911,height:512});assert((await page.locator('#inputDialog').boundingBox()).width<=911);await page.click('#inputCancel');await page.setViewportSize({width:1366,height:768});results.textInputExpanded=true;
@@ -25,6 +26,10 @@ async function main(){
  await page.locator('input[name=sourceKind][value=text]').check();await page.click('#editSource');await page.fill('#textInput','日本語😀'.repeat(4000));await page.click('#inputApply');await page.waitForFunction(()=>document.getElementById('sendState').textContent==='準備完了');
  for(const [width,height] of [[1366,768],[1920,1080],[1280,640],[1366,625],[1093,500],[911,512]]){await page.setViewportSize({width,height});const bounds=await page.evaluate(()=>({w:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight}));results.viewports.push({screen:'send',width,height,...bounds});assert(bounds.w<=width,'horizontal overflow');if(height>=625)assert(bounds.h<=height,'vertical overflow '+JSON.stringify({width,height,...bounds}))}
  await page.setViewportSize({width:1366,height:768});await page.click('#pause');await page.waitForFunction(()=>document.getElementById('leftQR').width>1);await page.screenshot({path:path.join(artifact,'set2-send.png')});
+ // A DOM edit alone cannot enable the unassessed speed in the release build.
+ await page.evaluate(()=>{document.getElementById('speed').value='500';document.getElementById('speed').dispatchEvent(new Event('change'))});
+ await page.waitForFunction(()=>document.getElementById('txDiag').textContent.includes('更新待機 1000 ms'));
+ await page.evaluate(()=>{document.getElementById('speed').value='1000';document.getElementById('speed').dispatchEvent(new Event('change'))});results.standardReleaseGate=true;
  const sent=await page.evaluate(()=>{const c=document.getElementById('leftQR'),im=c.getContext('2d').getImageData(0,0,c.width,c.height),f=jsQR(im.data,c.width,c.height,{inversionAttempts:'dontInvert'});return f?OQT.parse(Uint8Array.from(f.binaryData)).type:null});assert.notEqual(sent,null,'actual sender QR decodes');results.senderQrDecoded=true;
  const visual=()=>page.evaluate(()=>{const cs=['leftQR','rightQR'].map(id=>document.getElementById(id));let black=0,area=0;for(const c of cs){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]<16&&d[i+1]<16&&d[i+2]<16)n++;const b=c.getBoundingClientRect();black+=n/(c.width*c.height)*b.width*b.height;area+=b.width*b.height}return {blackViewportFraction:black/(innerWidth*innerHeight),qrViewportFraction:area/(innerWidth*innerHeight)}});results.visualRisk={normal:await visual()};
  await page.click('#all');assert.equal(await page.locator('#sendMap input:checked').count(),20);await page.click('#none');await page.locator('#sendMap input').first().check();await page.click('#resend');assert.equal(await page.locator('#sendState').textContent(),'部分再送中');await page.locator('input[value=normal]').check();await page.waitForTimeout(1400);assert.equal(await page.locator('#leftSeries').textContent(),'A');await page.locator('input[value=reverse]').check();await page.waitForTimeout(1400);assert.equal(await page.locator('#leftSeries').textContent(),'B');
@@ -40,6 +45,27 @@ async function main(){
  await page.click('#rxReset');assert(await page.locator('#save').isDisabled());await page.evaluate(()=>{navigator.mediaDevices.getUserMedia=()=>Promise.reject(new DOMException('denied','NotAllowedError'))});await page.click('#cameraStart');await page.waitForFunction(()=>document.getElementById('cameraState').textContent==='起動失敗');assert.match(await page.locator('#rxNotice').textContent(),/権限/);
  assert.deepEqual(errors,[]);assert.deepEqual(network,[]);results.errors=errors;results.network=network;results.ok=true;
  const html=fs.readFileSync('dist/offline-qr-transfer.html','utf8');assert(html.includes('Apache License'));assert(html.includes('Kazuhiko Arase'));assert(html.includes('MIT License'));assert(!html.includes('window.scanCameraFrame'));assert(!html.includes('window.probeResult'));assert(!/<(?:script|link)[^>]+(?:src|href)=/i.test(html));
+ // Candidate exercised in a temporary, headless-only HTML. Never upload or distribute it.
+ const os=require('node:os'),crypto=require('node:crypto'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'oqt-standard-'));
+ const candidate=await context.newPage();const candidateErrors=[];candidate.on('pageerror',e=>candidateErrors.push(String(e)));
+ try{
+  const original=html.match(/<script>([\s\S]*?)<\/script>/);assert(original);assert(original[1].includes('const STANDARD_EVALUATED=false;'));
+  const changed=original[1].replace('const STANDARD_EVALUATED=false;','const STANDARD_EVALUATED=true;');
+  const hash=s=>'sha256-'+crypto.createHash('sha256').update(s).digest('base64');
+  const file=path.join(tmp,'candidate.html');fs.writeFileSync(file,html.replace(hash(original[1]),hash(changed)).replace(original[0],()=>'<script>'+changed+'</script>'));
+  await candidate.goto(pathToFileURL(file).href);await candidate.locator('#send .diagnostics summary').click();
+  assert.equal(await candidate.locator('#speed').inputValue(),'1000');assert(!(await candidate.locator('#standardSpeed').isDisabled()));assert(await candidate.locator('#speed option').last().isDisabled());
+  await candidate.locator('input[name=sourceKind][value=text]').check();await candidate.click('#editSource');await candidate.fill('#textInput','standard speed test '.repeat(400));await candidate.click('#inputApply');await candidate.waitForFunction(()=>document.getElementById('sendState').textContent==='準備完了');
+  await candidate.evaluate(()=>{window.stepDelays=[];const original=window.setTimeout.bind(window);window.setTimeout=(fn,ms,...args)=>{if(fn.name==='step')window.stepDelays.push(ms);return original(fn,ms,...args)}});
+  await candidate.selectOption('#speed','500');await candidate.click('#pause');await candidate.waitForFunction(()=>document.getElementById('txDiag').textContent.includes('更新待機 500 ms'));
+  await candidate.waitForFunction(()=>window.stepDelays.filter(x=>x===500).length>=2);
+  const frame=()=>candidate.evaluate(()=>{const c=document.getElementById('leftQR'),im=c.getContext('2d').getImageData(0,0,c.width,c.height),q=jsQR(im.data,c.width,c.height,{inversionAttempts:'dontInvert'});if(!q)return null;const f=OQT.parse(Uint8Array.from(q.binaryData));return {id:Array.from(f.id),index:f.index}});
+  const before=await frame();assert(before);
+  await candidate.selectOption('#speed','1000');await candidate.waitForFunction(()=>document.getElementById('txDiag').textContent.includes('更新待機 1000 ms'));const after=await frame();assert(after);assert.deepEqual(after.id,before.id);assert.notEqual(after.index,before.index);
+  await candidate.click('#pause');assert.equal(await candidate.locator('#leftQR').evaluate(e=>e.width),1);
+  await candidate.selectOption('#speed','500');await candidate.click('#pause');await candidate.waitForFunction(()=>document.getElementById('txDiag').textContent.includes('更新待機 500 ms')&&document.getElementById('leftQR').width>1);const resumed=await frame();assert(resumed);assert.deepEqual(resumed.id,before.id);
+  await candidate.click('#pause');assert.deepEqual(candidateErrors,[]);results.standardCandidate={delays:await candidate.evaluate(()=>window.stepDelays),sameTransfer:true,headlessOnly:true};
+ }finally{await candidate.close();fs.rmSync(tmp,{recursive:true,force:true})}
  }finally{fs.writeFileSync(path.join(artifact,'set2-browser.json'),JSON.stringify(results,null,2));await browser.close();fs.unlinkSync(videoFile)}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
