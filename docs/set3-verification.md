@@ -1,0 +1,29 @@
+# SET 3 検証・受入記録
+## 開始時点 2026-12-04
+- base main d620af0eca7b70df1bf948e49a5f22caf673b3856fdc3cd42f413b6bebdc4e5d。[CI 47236637253](https://github.com/rmatsuoka-jpn/offline-qr-transfer/actions/runs/47236637253) success、checkout HEAD照合、npm ci、audit 0、typecheck、9/9、build、browser、artifact成功。
+- [artifact 15789641488](https://github.com/rmatsuoka-jpn/offline-qr-transfer/actions/runs/47236637253/artifacts/15789641488) 取得し製品HTML 372097B、CSP script hash一致、connect-src none、MIT/Apache表示、未展開placeholderなしを確認。期限2027-03-04（API情報）。正式ライセンス監査未完了。
+- 100MB論理復元5766ms、104167ブロック、SHA一致。光学実機試験ではない。
+- 本体・依存・CI変更なし。実機手順補足、試験専用PSスクリプト追加。Windows PowerShell実行・物理試験未実施。Codex委譲なし。
+## 実機受入（未実施）
+| ID | 判定 | 証跡・環境・実測 |
+|---|---|---|
+| A1 | 未確認 | — |
+| A2 | 未確認 | — |
+| A3 | 未確認 | — |
+| A4 | 未確認 | — |
+| A5 | 未確認 | — |
+| A6 | 未確認 | — |
+| A7 | 未確認 | — |
+| A8 | 未確認 | — |
+| A9 | 未確認 | — |
+| A10 | 未確認 | — |
+## 性能記録
+| 容量・モード | 壁時計秒 | B/s | SHA | CPU/メモリ | 診断・再送 |
+|---|---:|---:|---|---|---|
+| 1MB 通常 | — | — | 未確認 | — | — |
+| 1MB 全画面 | — | — | 未確認 | — | — |
+| 5MB | — | — | 未確認 | — | — |
+| 10MB | — | — | 未確認 | — | — |
+| 100MB | — | — | 未確認 | — | — |
+## レビュー・判定
+第1巡（要件・機能・境界）、第2巡（安全性・ライセンス・アクセシビリティ・保守性）は最終HEAD/実機結果で記録。初期計画ではA1–A10ゲート維持、試験補助のみ、製品の速度制限・ライセンス不変。正式版判定保留。ユーザー承認なしにマージ/リリースしない。
