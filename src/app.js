@@ -6,14 +6,17 @@ const sourceKind=()=>document.querySelector('input[name=sourceKind]:checked').va
 $('source').onchange=()=>put('editSource',sourceKind()==='file'?'ファイル選択':'テキスト入力');
 const mode=()=>document.querySelector('input[name=layout]:checked').value;
 const encoder=new TextEncoder();
-// Release gate: enable only after documented SC 2.3.1 assessment.
+// Independent release gates; enable only after documented SC 2.3.1 assessments.
+const STABLE_EVALUATED=false;
 const STANDARD_EVALUATED=false;
-const speedInterval=()=>STANDARD_EVALUATED&&$('speed').value==='500'?500:1000;
+const speedInterval=()=>STANDARD_EVALUATED&&$('speed').value==='67'?67:STABLE_EVALUATED&&$('speed').value==='200'?200:1000;
+$('stableSpeed').disabled=!STABLE_EVALUATED;
 $('standardSpeed').disabled=!STANDARD_EVALUATED;
-if(STANDARD_EVALUATED)put('standardSpeed','標準（2ペア/秒）');
+if(STABLE_EVALUATED)put('stableSpeed','安定（目標5fps）');
+if(STANDARD_EVALUATED)put('standardSpeed','標準（目標15fps）');
 let lastInterval=1000;
 let tx=null,schedule=null,running=false,timer=0,lastUpdate=-Infinity,currentPair=null,partial=false,preparing=false,prepareInFlight=false,txEpoch=0;
-let rx=new OQT.Receiver(),stream=null,camEpoch=0,scanTimer=0,starting=false,activeSince=0,lastProgress=0,activeMs=0,foreignTransfer=false;
+let rx=new OQT.Receiver(),stream=null,camEpoch=0,scanTimer=0,scanFrame=null,starting=false,activeSince=0,lastProgress=0,activeMs=0,foreignTransfer=false;
 let stats=freshStats(),lastVideoTime=-1,videoFrameBase=0,videoFrames=0;
 function freshStats(){return {left:0,right:0,unknown:0,lastLeft:0,lastRight:0,a:0,b:0,invalid:0,frames:0,ms:0,window:[]}}
 function state(id,msg){put(id,msg)}
@@ -87,7 +90,7 @@ function resetRx(){stopCamera();rx=new OQT.Receiver();stats=freshStats();activeM
 $('rxReset').onclick=()=>{if(rx.meta&&!confirm('受信済みデータを破棄しますか？'))return;resetRx()};
 async function listCameras(){try{const list=await navigator.mediaDevices.enumerateDevices(),old=$('camera').value;const sel=$('camera');sel.replaceChildren(new Option('既定のカメラ',''));list.filter(d=>d.kind==='videoinput'&&d.deviceId).forEach((d,i)=>sel.add(new Option(d.label||'カメラ '+(i+1),d.deviceId)));if([...sel.options].some(o=>o.value===old))sel.value=old}catch{}}
 function stopCamera(msg='停止'){
- camEpoch++;clearTimeout(scanTimer);scanTimer=0;starting=false;
+ camEpoch++;clearTimeout(scanTimer);scanTimer=0;if(scanFrame!==null){$('video').cancelVideoFrameCallback?.(scanFrame);scanFrame=null}starting=false;
  if(activeSince){videoFrames+=Math.max(0,($('video').getVideoPlaybackQuality?.().totalVideoFrames??videoFrameBase)-videoFrameBase);activeMs+=performance.now()-activeSince;activeSince=0}
  if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('video').srcObject=null;$('cameraStart').disabled=false;$('cameraStop').disabled=true;$('camera').disabled=false;state('cameraState',msg);normal('bias','カメラ停止中');
 }
@@ -119,7 +122,7 @@ function scan(epoch){
  for(const {b,pos,f} of frames){try{if(rx.id&&f.type===0&&f.id.some((v,i)=>v!==rx.id[i])){OQT.metadata(f.payload);foreignTransfer=true;stats.invalid++;continue}const result=rx.ingest(b);if(foreignTransfer){foreignTransfer=false;normal('rxNotice','メタデータまたはデータを受信しています。')}note(pos,result.f,now);if(result.status==='data'||result.status==='ready'){lastProgress=now}if(result.status==='ready'){void finish(rx);break}}catch{stats.invalid++}}
  updateRx();updateDiag();if(rx.meta&&rx.state==='receiving'){if(foreignTransfer)error('rxNotice','別の転送データを検出しました。現在の受信を継続する場合は元のデータを再送してください。新しいデータを受信する場合は受信をリセットしてください。');else if(now-lastProgress>15000)normal('rxNotice','進捗が停止しています。不足区画を送信側で選択し再送してください。')}
  }}catch{stopCamera('読取失敗');error('rxNotice','読み取りに失敗しました。再接続してください。')}
- if(epoch===camEpoch&&stream)scanTimer=setTimeout(()=>scan(epoch),70)
+ if(epoch===camEpoch&&stream){if(typeof v.requestVideoFrameCallback==='function'){scanFrame=v.requestVideoFrameCallback(()=>{scanFrame=null;scan(epoch)})}else{scanTimer=setTimeout(()=>scan(epoch),16)}}
 }
 async function finish(session){stopCamera('完了');$('cameraStart').disabled=true;state('receiveState','照合中');normal('rxNotice','SHA-256を照合しています。');const ok=await session.verify();if(rx!==session)return;updateRx();state('receiveState',ok?'照合成功':'照合失敗');if(ok)normal('rxNotice','SHA-256照合成功。明示操作で保存・コピーできます。');else error('rxNotice','完全性照合失敗。保存できません。リセットして再受信してください。')}
 function updateDiag(){
